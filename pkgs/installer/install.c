@@ -365,6 +365,17 @@ static int has_xattrs(const char *path) {
   return 0;
 }
 
+static int has_flags(const struct stat *st) {
+#ifdef __APPLE__
+  return st->st_flags != 0;
+#else
+  /* FIXME (ACCURACY): stat(2) does not report inode flags (chattr) on other
+   * hosts, so the copy loses them without a diagnostic. */
+  (void)st;
+  return 0;
+#endif
+}
+
 /* Copies ROOT to the stage. Files are APFS clones where possible: separate,
  * writable copies that share blocks until written, never hard links. Base
  * directories are made writable while staging and restored at the end.
@@ -376,7 +387,7 @@ static void stage_copy(const char *from, const char *to, const char *rel,
   struct stat st;
   if (lstat(from, &st))
     die("stat %s: %s", from, strerror(errno));
-  if (st.st_flags || has_xattrs(from))
+  if (has_flags(&st) || has_xattrs(from))
     die("root entry has flags or extended attributes: %s", from);
   if (S_ISDIR(st.st_mode)) {
     if (mkdir(to, 0700))

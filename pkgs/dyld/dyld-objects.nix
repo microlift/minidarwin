@@ -37,6 +37,8 @@ mkDarwinPackage {
     export MD_SRCROOT=$PWD
     mkdir -p o derived
     export ARM_SDK=$MINIDARWIN_SYSROOT DERIVED_FILE_DIR=$PWD/derived
+    substituteInPlace build-scripts/generate-cache-config-header.sh \
+      --replace-fail /bin/echo echo
     sh build-scripts/generate-cache-config-header.sh
     ln -s "$MINIDARWIN_SYSROOT/usr/include" derived/System
     flags=( -Os -fblocks -fno-stack-protector -fno-stack-check

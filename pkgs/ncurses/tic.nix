@@ -2,7 +2,7 @@
 # run_tic.sh's aggregate builds for the build machine to compile the terminfo
 # database. Host world, never shipped. Its sources are libncurses' plus the
 # generated ones, all target-independent (see ncurses-generated.nix).
-{ lib, stdenv, sources, ncursesGenerated }:
+{ lib, stdenv, sources, ncursesGenerated, hostCompat }:
 
 let
   srcs = import ./tic-sources.nix;
@@ -17,6 +17,7 @@ stdenv.mkDerivation {
 
   src = sources.ncurses;
   strictDeps = true;
+  inherit (hostCompat) buildInputs;
 
   buildPhase = ''
     runHook preBuild
@@ -26,10 +27,11 @@ stdenv.mkDerivation {
 
     # The target's GCC_PREPROCESSOR_DEFINITIONS, and the project's
     # HEADER_SEARCH_PATHS with BUILT_PRODUCTS_DIR first.
-    $CC -std=gnu99 -O2 -Wl,-dead_strip \
+    $CC -std=gnu99 -O2 ${lib.escapeShellArgs (hostCompat.cflags ++ hostCompat.deadStripFlags)} \
       -DHAVE_CONFIG_H -D_XOPEN_SOURCE=600 -D_XOPEN_SOURCE_EXTENDED \
       -Igen -Incurses/include -Incurses/ncurses -Incurses/progs \
-      -o tic_static ${lib.concatMapStringsSep " " compiledPath srcs}
+      -o tic_static ${lib.concatMapStringsSep " " compiledPath srcs} \
+      ${toString hostCompat.libs}
 
     runHook postBuild
   '';
@@ -42,6 +44,6 @@ stdenv.mkDerivation {
 
   meta = {
     description = "ncurses' tic, for the build machine (compiles the terminfo database)";
-    platforms = lib.platforms.darwin;
+    platforms = lib.platforms.unix;
   };
 }

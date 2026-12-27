@@ -1,7 +1,7 @@
 # libsystem_info: Libinfo's `Libinfo` target with its file, search and cache
 # backends. No DirectoryService, DarwinDirectory or mDNS; notify reports no
 # notifyd (runtime-notify.c), so the file backends revalidate on each use.
-{ lib, mkDarwinPackage, sources, toolchain, systemFrameworkHeaders, libsystemTree2, libdyld, runtimeNotify, python3, darwin }:
+{ lib, mkDarwinPackage, sources, toolchain, systemFrameworkHeaders, libsystemTree2, libdyld, runtimeNotify, python3, rpcgen }:
 let
   # Files the generated list names that cannot be compiled here, with reason.
   # ds_module.c, darwin_directory.c and muser_module.c stay in the list: each
@@ -22,7 +22,7 @@ mkDarwinPackage {
   src = sources.Libinfo;
   inherit toolchain;
   # Host world: rpcgen, as Librpcsvc's install_rpcsvc.sh runs it.
-  nativeBuildInputs = [ python3 darwin.developer_cmds ];
+  nativeBuildInputs = [ python3 rpcgen ];
   patchPhase = ''
     python3 ${./patch-runtime-info.py}
   '';

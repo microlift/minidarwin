@@ -79,10 +79,12 @@ mkDarwinPackage {
         exit 1
       fi
     }
+    # grep -q reads here-strings, not pipes: under pipefail, its early exit can
+    # fail the tool that is still writing.
     check $out/usr/lib/libxcselect.dylib
     for tool in usr/bin/xcode-select usr/bin/xcrun usr/libexec/xcselect/tool-shim usr/libexec/xcselect/xtool-shim; do
       check $out/$tool /usr/lib/libxcselect.dylib
-      $OTOOL -l $out/$tool | grep -q 'sectname __xcrun_shim' || [ $tool = usr/bin/xcode-select ] || {
+      grep -q 'sectname __xcrun_shim' <<< "$($OTOOL -l $out/$tool)" || [ $tool = usr/bin/xcode-select ] || {
         echo "xcselect: $tool has no __DATA,__xcrun_shim" >&2; exit 1; }
     done
     check $out/usr/libexec/xcselect-install \

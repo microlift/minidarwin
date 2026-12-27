@@ -65,6 +65,14 @@ mkDarwinPackage {
     # certPem supplies the macOS root store at this path in the rootfs.
     rm "$out/private/etc/ssl/cert.pem"
     install -Dm644 COPYING "$out/usr/share/licenses/libressl/COPYING"
+    # Two pages have names that differ only in case, which a release cannot
+    # hold. State the outcome, or the build machine's file system decides it.
+    (
+      cd "$out/usr/share/man/man3"
+      rm -f bio_info_cb.3 BIO_info_cb.3 x509_verify.3 X509_verify.3
+      ln -s BIO_ctrl.3 BIO_info_cb.3
+      ln -s X509_sign.3 x509_verify.3
+    )
 
     for name in crypto ssl tls; do
       dylib=$(readlink -f "$out/usr/lib/lib$name.dylib")

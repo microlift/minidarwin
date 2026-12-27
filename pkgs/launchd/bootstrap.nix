@@ -1,14 +1,14 @@
 # Host-only test harness. Never installed into the MiniDarwin rootfs.
-{ stdenv, libxml2 }:
+{ libxml2, hostCompat }:
 
-stdenv.mkDerivation {
+hostCompat.programs.stdenv.mkDerivation {
   pname = "minidarwin-launchd-bootstrap";
   version = "0.1.0";
   src = ./.;
-  buildInputs = [ libxml2 ];
+  buildInputs = [ libxml2 ] ++ hostCompat.programs.buildInputs;
   buildPhase = ''
     runHook preBuild
-    make CPPFLAGS="-I${libxml2.dev}/include/libxml2" LDLIBS="-lxml2" all unit-test
+    make CPPFLAGS="-I${libxml2.dev}/include/libxml2 ${toString hostCompat.programs.cflags}" LDLIBS="-lxml2 ${toString hostCompat.programs.libs}" all unit-test
     runHook postBuild
   '';
   installPhase = ''

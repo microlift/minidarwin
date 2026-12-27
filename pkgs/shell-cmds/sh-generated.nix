@@ -3,7 +3,7 @@
 # mknodes and mksyntax are compiled and run here, as the target's script phases
 # do with `xcrun -sdk macosx cc`. Their output is text naming no host type
 # (mksyntax writes CHAR_MIN/CHAR_MAX symbolically), so it serves either arch.
-{ lib, stdenv, sources }:
+{ lib, stdenv, sources, hostCompat }:
 
 stdenv.mkDerivation {
   pname = "shell_cmds-sh-generated";
@@ -12,6 +12,7 @@ stdenv.mkDerivation {
   src = sources.shell_cmds;
 
   strictDeps = true;
+  inherit (hostCompat) buildInputs;
 
   buildPhase = ''
     runHook preBuild
@@ -27,8 +28,10 @@ stdenv.mkDerivation {
     chmod +x shim/mktemp
 
     mkdir gen tools
-    $CC -o tools/mknodes  sh/mknodes.c
-    $CC -o tools/mksyntax sh/mksyntax.c
+    $CC ${lib.escapeShellArgs hostCompat.cflags} -o tools/mknodes  sh/mknodes.c
+    # __unused: glibc's own headers use the name, so it is not hostCompat's.
+    $CC ${lib.escapeShellArgs hostCompat.cflags} \
+      -D__unused='__attribute__((__unused__))' -o tools/mksyntax sh/mksyntax.c
 
     # The four script phases, in the target's order.
     (cd gen && PATH=../shim:$PATH sh ../sh/mkbuiltins ../sh)
@@ -51,6 +54,6 @@ stdenv.mkDerivation {
 
   meta = {
     description = "Generated sources for shell_cmds' sh (build-time only)";
-    platforms = lib.platforms.darwin;
+    platforms = lib.platforms.unix;
   };
 }

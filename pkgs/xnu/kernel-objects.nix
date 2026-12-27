@@ -16,18 +16,44 @@
 , targetArch
 , minOS
 , iig
+, hostCompat
+, linkFarm
+, libuuid
+, libbsd
+, tcsh
 }:
 
 assert lib.assertMsg (targetArch == "x86_64")
   "MiniDarwin XNU currently targets x86_64; ARM needs platform support";
 assert lib.assertMsg (sources.xnu.rev == "xnu-12377.121.6")
   "Update the Darwin kernel version when changing the XNU source pin";
+let
+  inherit (stdenv.hostPlatform) isDarwin;
+  # XNU's own tools (SETUP/) read and write Mach-O files.
+  machoHeaders = linkFarm "xnu-host-mach-o-headers" (map
+    (name: { name = "mach-o/${name}"; path = "${sources.cctools}/include/mach-o/${name}"; })
+    [ "fat.h" "loader.h" "nlist.h" ]);
+in
 
-stdenv.mkDerivation {
+hostCompat.programs.stdenv.mkDerivation {
   pname = "minidarwin-xnu-objects";
   version = lib.removePrefix "xnu-" sources.xnu.rev;
   src = sources.xnu;
   nativeBuildInputs = [ gnumake mig perl python3 bison flex unifdef iig ];
+  buildInputs = lib.optional (!isDarwin) libuuid ++ hostCompat.buildInputs;
+  # Read by the build machine's compiler only; the target's is not wrapped.
+  env = lib.optionalAttrs (!isDarwin) {
+    NIX_CFLAGS_COMPILE = toString [
+      "-isystem ${lib.getDev libbsd}/include/bsd"
+      "-DLIBBSD_OVERLAY"
+      "-I${./host}"
+      "-I${machoHeaders}"
+      "-I${../../lib/host-compat/host}"
+      "-include xnu-host.h"
+      "-D_GNU_SOURCE"
+    ];
+    NIX_LDFLAGS = "-lbsd -luuid";
+  };
   strictDeps = true;
   dontConfigure = true;
   dontFixup = true;
@@ -50,6 +76,20 @@ stdenv.mkDerivation {
     python3 ${./capture-kernel-link.py} makedefs/MakeInc.kernel
     python3 ${./patch-tcg-clock.py} osfmk/i386/tsc.c
     python3 ${./patch-kalloc-zones.py} osfmk/kern/kalloc.c
+    ${lib.optionalString (!isDarwin) ''
+      # Tools by name rather than at Darwin's paths, and unsigned host tools.
+      substituteInPlace makedefs/MakeInc.cmd \
+        --replace-fail '/usr/bin/plutil' '${python3}/bin/python3 ${./host/plutil.py}' \
+        --replace-fail ' /usr/bin/' ' ' --replace-fail ' /bin/' ' '
+      substituteInPlace Makefile --replace-fail '/bin/pwd' pwd \
+        --replace-fail '/usr/sbin/sysctl -n hw.physicalcpu' 'nproc' \
+        --replace-fail '/usr/sbin/sysctl -n hw.logicalcpu' 'nproc'
+      sed -i 's/-mmacosx-version-min=$(HOST_OS_VERSION)//' SETUP/*/Makefile
+      substituteInPlace makedefs/MakeInc.top --replace-fail '/usr/sbin/sysctl -n hw.memsize' 'echo 0'
+      export HOST_CODESIGN=true HOST_CODESIGN_ALLOCATE=true
+      substituteInPlace SETUP/config/doconf --replace-fail '#!/bin/csh -f' '#!${tcsh}/bin/tcsh -f'
+      patchShebangs --build .
+    ''}
     mkdir -p sdk/usr/local/libexec sdk/usr/local/lib/kernel sdk/usr/local/include/kernel/os
     cp -R ${toolchain.sysroot}/. sdk/
     chmod -R u+w sdk

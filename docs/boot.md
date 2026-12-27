@@ -63,7 +63,7 @@ It supplies an EFI RNG through virtio-rng backed by the host random device;
 the loader refuses to hand off a kernel when EFI RNG is unavailable.
 Its TCG clock support reads the EFI loader’s calibrated `TSCFrequency`, avoiding
 physical Intel ratio MSRs that TCG does not supply.
-The runner uses software emulation on either supported Darwin host and does not
+The runner uses software emulation on every supported build host and does not
 change the supplied disk image.
 
 ## Assembly interface

@@ -955,14 +955,22 @@ else:
                 ['1.10','1.9',1], ['999999999999999999999','2',1], ['0.0','0',0]];
               if (!versions.every(v => system.compareVersions(v[0],v[1]) === v[2])) return false;
               if (system.propertiesOf({a:1,b:2}).sort().join(',') !== 'a,b') return false;
-              return typeof system.sysctl('hw.machine') === 'string' &&
-                typeof system.sysctl('hw.model') === 'string' && system.sysctl('hw.ncpu') > 0 &&
-                system.sysctl('hw.memsize') > 0 && typeof system.sysctl('kern.osrelease') === 'string' &&
-                typeof system.sysctl('kern.osversion') === 'string';
+              return %s;
             }
-        """)
+        """ % self.sysctl_check())
         self.assertIn("JS: helper fixture", self.js_inspect().stderr)
         self.original_intact()
+
+    @staticmethod
+    def sysctl_check():
+        if sys.platform != "darwin":
+            # The names are Darwin's: elsewhere a lookup must fail, not invent a value.
+            return ("['hw.machine', 'hw.ncpu', 'hw.memsize'].every(name => {"
+                    " try { system.sysctl(name); return false; } catch (e) { return true; } })")
+        return """typeof system.sysctl('hw.machine') === 'string' &&
+                typeof system.sysctl('hw.model') === 'string' && system.sysctl('hw.ncpu') > 0 &&
+                system.sysctl('hw.memsize') > 0 && typeof system.sysctl('kern.osrelease') === 'string' &&
+                typeof system.sysctl('kern.osversion') === 'string'"""
 
     def test_js_host_and_target_metadata_and_receipts(self):
         target_version = self.root / "System/Library/CoreServices/SystemVersion.plist"

@@ -1,15 +1,16 @@
-{ stdenv, sources, sdkHeaders, python3 }:
+{ stdenv, sources, sdkHeaders, hostCompat, python3 }:
 stdenv.mkDerivation {
   pname = "minidarwin-kernel-crypto-test";
   version = "1";
   src = sources.libressl;
   nativeBuildInputs = [ python3 ];
+  inherit (hostCompat) buildInputs;
   dontConfigure = true;
   buildPhase = ''
     mkdir -p local-include compat
     cp include/compat/endian.h compat/
     ln -s ${sdkHeaders}/usr/include/corecrypto local-include/corecrypto
-    $CC -O2 -DOPENSSL_NO_ASM -DHAVE_EXPLICIT_BZERO \
+    $CC -O2 ${toString hostCompat.cflags} -DOPENSSL_NO_ASM -DHAVE_EXPLICIT_BZERO ${hostCompat.libresslFlags} \
       -I${sources.xnu}/libkern -I${./support} -Ilocal-include -Icompat -Icrypto/hidden -Iinclude -Icrypto -Icrypto/arch/amd64 \
       -include ${./support/crypto-namespace.h} -include ${./support/digest-imports.h} \
       crypto/sha/sha1.c crypto/sha/sha256.c crypto/sha/sha512.c crypto/aes/aes_core.c \

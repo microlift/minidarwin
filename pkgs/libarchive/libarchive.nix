@@ -83,7 +83,7 @@ mkDarwinPackage {
     ln -s bsdtar.1 "$out/usr/share/man/man1/tar.1"
     install -Dm644 COPYING "$out/usr/share/licenses/libarchive/COPYING"
     # configure quietly drops a --with library it cannot link.
-    $OTOOL -L "$out/usr/bin/bsdtar" | grep -q '/usr/lib/liblzma.5.dylib' || {
+    grep -q '/usr/lib/liblzma.5.dylib' <<< "$($OTOOL -L "$out/usr/bin/bsdtar")" || {
       echo "libarchive: bsdtar was built without liblzma" >&2; exit 1; }
     md_verify_pure "$out/usr/bin/bsdtar"
     md_verify_signed "$out/usr/bin/bsdtar"

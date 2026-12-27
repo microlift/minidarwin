@@ -4,7 +4,7 @@
 # make_hash and make_keys are compiled and run here, as native_execs.sh builds
 # them for the build machine. Everything comes from include/Caps, so nothing
 # here depends on the target arch.
-{ lib, stdenv, sources, unifdef }:
+{ lib, stdenv, sources, unifdef, hostCompat }:
 
 stdenv.mkDerivation {
   pname = "ncurses-generated";
@@ -14,6 +14,7 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = [ unifdef ];
   strictDeps = true;
+  inherit (hostCompat) buildInputs;
 
   buildPhase = ''
     runHook preBuild
@@ -31,10 +32,10 @@ stdenv.mkDerivation {
     # and make_hash needs it: comp_hash.c's lookups call table getters that
     # live in the library, and make_hash never calls the lookups.
     inc="-Igen -Incurses/include -Incurses/ncurses -Incurses/progs"
-    $CC -std=gnu99 -Wl,-dead_strip $inc -DMAIN_PROGRAM -D_XOPEN_SOURCE_EXTENDED \
+    $CC -std=gnu99 ${lib.escapeShellArgs (hostCompat.cflags ++ hostCompat.deadStripFlags)} $inc -DMAIN_PROGRAM -D_XOPEN_SOURCE_EXTENDED \
       -D_DARWIN_C_SOURCE=_DARWIN_C_SOURCE -o gen/make_hash \
       ncurses/ncurses/tinfo/comp_hash.c ncurses/ncurses/tinfo/make_hash.c
-    $CC -std=gnu99 -Wl,-dead_strip $inc -D_XOPEN_SOURCE_EXTENDED \
+    $CC -std=gnu99 ${lib.escapeShellArgs (hostCompat.cflags ++ hostCompat.deadStripFlags)} $inc -D_XOPEN_SOURCE_EXTENDED \
       -D_DARWIN_C_SOURCE=_DARWIN_C_SOURCE -o gen/make_keys \
       ncurses/ncurses/tinfo/make_keys.c
 
@@ -75,6 +76,6 @@ stdenv.mkDerivation {
 
   meta = {
     description = "Generated sources for ncurses' libncurses (build-time only)";
-    platforms = lib.platforms.darwin;
+    platforms = lib.platforms.unix;
   };
 }

@@ -2,6 +2,7 @@
 """Behavioral tests use a private daemon and explicit paths, never host launchd."""
 import os
 import plistlib
+import shutil
 import signal
 import socket
 import stat
@@ -15,6 +16,9 @@ from pathlib import Path
 
 DAEMON = os.environ['MD_LAUNCHD']
 CLIENT = os.environ['MD_LAUNCHCTL']
+# Not every build sandbox has them in /bin, and jobs get Darwin's default PATH.
+SLEEP, ECHO = shutil.which('sleep'), shutil.which('echo')
+PS = shutil.which('ps') or '/bin/ps'
 
 
 def eventually(function, timeout=6):
@@ -107,7 +111,7 @@ class LaunchdTests(unittest.TestCase):
         return eventually(lambda: (s if (s := self.status(label))['State'] == 'idle' else None))
 
     def test_manual_lifecycle_and_client(self):
-        path = self.load('manual', ['/bin/sh', '-c', 'sleep 30'], ExitTimeOut=1)
+        path = self.load('manual', ['/bin/sh', '-c', f'{SLEEP} 30'], ExitTimeOut=1)
         self.assertEqual(self.status('manual')['PID'], 0)
         self.ctl('start', 'manual')
         running = eventually(lambda: (s if (s := self.status('manual'))['State'] == 'running' else None))
@@ -168,7 +172,7 @@ class LaunchdTests(unittest.TestCase):
 
     def test_group_cleanup_and_timeout_escalation(self):
         pidfile = self.root / 'child.pid'
-        self.load('stubborn', ['/bin/sh', '-c', f'trap "" TERM; sleep 30 & echo $! > "{pidfile}"; wait'], RunAtLoad=True, ExitTimeOut=1)
+        self.load('stubborn', ['/bin/sh', '-c', f'trap "" TERM; {SLEEP} 30 & echo $! > "{pidfile}"; wait'], RunAtLoad=True, ExitTimeOut=1)
         eventually(lambda: pidfile.exists() and pidfile.read_text().strip())
         leader = self.status('stubborn')['PID']
         self.ctl('stop', 'stubborn')
@@ -179,17 +183,17 @@ class LaunchdTests(unittest.TestCase):
         # macOS may retain an orphan zombie until host PID 1 reaps it.
         child = int(pidfile.read_text())
         def gone_or_zombie():
-            result = subprocess.run(['/bin/ps', '-o', 'stat=', '-p', str(child)], capture_output=True, text=True)
+            result = subprocess.run([PS, '-o', 'stat=', '-p', str(child)], capture_output=True, text=True)
             return result.returncode != 0 or result.stdout.strip().startswith('Z')
         eventually(gone_or_zombie)
 
     def test_leader_exit_kills_descendants(self):
         pidfile = self.root / 'orphan.pid'
-        self.load('leader', ['/bin/sh', '-c', f'sleep 30 & echo $! > "{pidfile}"; exit 0'], RunAtLoad=True)
+        self.load('leader', ['/bin/sh', '-c', f'{SLEEP} 30 & echo $! > "{pidfile}"; exit 0'], RunAtLoad=True)
         self.assertEqual(self.idle('leader')['ExitStatus'], 0)
         child = int(pidfile.read_text())
         def gone_or_zombie():
-            result = subprocess.run(['/bin/ps', '-o', 'stat=', '-p', str(child)], capture_output=True, text=True)
+            result = subprocess.run([PS, '-o', 'stat=', '-p', str(child)], capture_output=True, text=True)
             return result.returncode != 0 or result.stdout.strip().startswith('Z')
         eventually(gone_or_zombie)
 
@@ -212,7 +216,7 @@ class LaunchdTests(unittest.TestCase):
     def test_validation_and_malformed_requests(self):
         for keys in [{'KeepAlive': {}}, {'UserName': 'root'}, {'UserID': 0, 'GroupID': 0}, {'Sockets': {}}, {'ThrottleInterval': -1}, {'Disabled': True}]:
             path = self.root / 'invalid.plist'
-            path.write_bytes(plistlib.dumps({'Label': 'bad', 'Program': '/bin/echo', **keys}))
+            path.write_bytes(plistlib.dumps({'Label': 'bad', 'Program': ECHO, **keys}))
             self.assertFalse(self.request('load', str(path))['OK'])
         for raw in [b'not xml', b'<plist><dict/></plist>', plistlib.dumps({'Version': 2, 'Command': 'list', 'Argument': ''})]:
             self.assertFalse(self.request('list', raw=raw)['OK'])
@@ -265,7 +269,7 @@ class LaunchdTests(unittest.TestCase):
         self.assertNotEqual(second.returncode, 0)
         self.assertTrue(self.request('list')['OK'])
         self.assertEqual(self.sock.stat().st_mode & 0o777, 0o600)
-        self.load('shutdown', ['/bin/sh', '-c', 'trap "" TERM; sleep 30'], RunAtLoad=True, KeepAlive=True, ExitTimeOut=1)
+        self.load('shutdown', ['/bin/sh', '-c', f'trap "" TERM; {SLEEP} 30'], RunAtLoad=True, KeepAlive=True, ExitTimeOut=1)
         eventually(lambda: self.status('shutdown')['State'] == 'running')
         self.daemon.terminate()
         self.daemon.wait(timeout=4)
@@ -276,7 +280,7 @@ class LaunchdTests(unittest.TestCase):
     def test_shutdown_removes_inactive_jobs_and_reports_stragglers(self):
         listener = self.root / 'idle.sock'
         self.load('idle', ['/bin/sh', '-c', 'exit 0'], Sockets={'Listener': {'SockPathName': str(listener)}})
-        self.load('straggler', ['/bin/sh', '-c', 'trap "" TERM; while :; do sleep 1; done'], RunAtLoad=True,
+        self.load('straggler', ['/bin/sh', '-c', f'trap "" TERM; while :; do {SLEEP} 1; done'], RunAtLoad=True,
                   KeepAlive=True, ExitTimeOut=6)
         eventually(lambda: self.status('straggler')['State'] == 'running')
         self.assertTrue(listener.exists())
@@ -301,7 +305,7 @@ class LaunchdTests(unittest.TestCase):
     def test_reboot_request(self):
         self.ctl('reboot', 'sideways', success=False)
         self.assertIsNone(self.daemon.poll())
-        self.load('job', ['/bin/sh', '-c', 'sleep 30'], RunAtLoad=True)
+        self.load('job', ['/bin/sh', '-c', f'{SLEEP} 30'], RunAtLoad=True)
         eventually(lambda: self.status('job')['State'] == 'running')
         self.assertIn('shutting down', self.ctl('reboot').stdout)
         self.daemon.wait(timeout=4)
@@ -310,7 +314,7 @@ class LaunchdTests(unittest.TestCase):
         self.assertNotIn('about to call: reboot', self.logs())
 
     def test_zero_exit_timeout_is_infinite(self):
-        self.load('patient', ['/bin/sh', '-c', 'trap "" TERM; while :; do sleep 1; done'], RunAtLoad=True, ExitTimeOut=0)
+        self.load('patient', ['/bin/sh', '-c', f'trap "" TERM; while :; do {SLEEP} 1; done'], RunAtLoad=True, ExitTimeOut=0)
         pid = eventually(lambda: (s['PID'] if (s := self.status('patient'))['State'] == 'running' else None))
         self.ctl('stop', 'patient')
         time.sleep(1.5)
@@ -324,7 +328,7 @@ class LaunchdTests(unittest.TestCase):
         self.daemon.terminate()
         self.daemon.wait(timeout=3)
         for filename, label in [('a.plist', 'startup'), ('b.plist', 'startup'), ('c.plist', 'other')]:
-            (self.jobs / filename).write_bytes(plistlib.dumps({'Label': label, 'Program': '/bin/echo', 'RunAtLoad': True}))
+            (self.jobs / filename).write_bytes(plistlib.dumps({'Label': label, 'Program': ECHO, 'RunAtLoad': True}))
         (self.jobs / 'bad.plist').write_text('invalid')
         self.daemon = subprocess.Popen(self.daemon_args(), stdout=self.log, stderr=self.log)
         eventually(lambda: self.sock.exists())
@@ -372,7 +376,7 @@ c.sendall(c.recv(100).upper())
             self.assertEqual(client.recv(100), b'THREE')
         # Another job cannot claim the same path; unload removes the socket.
         path = self.root / 'thief.plist'
-        path.write_bytes(plistlib.dumps({'Label': 'thief', 'Program': '/bin/echo',
+        path.write_bytes(plistlib.dumps({'Label': 'thief', 'Program': ECHO,
                                          'Sockets': {'S': {'SockPathName': str(listener)}}}))
         response = self.request('load', str(path))
         self.assertFalse(response['OK'])
@@ -387,7 +391,7 @@ c.sendall(c.recv(100).upper())
                         {'S': {'SockPathName': str(self.root / 's'), 'SockNodeName': 'x'}},
                         {'S': {'SockPathName': str(self.root / 'jobs')}}]:
             path = self.root / 'invalid.plist'
-            path.write_bytes(plistlib.dumps({'Label': 'bad', 'Program': '/bin/echo', 'Sockets': sockets}))
+            path.write_bytes(plistlib.dumps({'Label': 'bad', 'Program': ECHO, 'Sockets': sockets}))
             self.assertFalse(self.request('load', str(path))['OK'], sockets)
         self.assertTrue((self.root / 'jobs').is_dir())
 
@@ -415,6 +419,7 @@ c.sendall(c.recv(100).upper())
         eventually(lambda: self.sock.exists())
         eventually(lambda: self.request('list')['OK'])
         self.assertEqual([j['Label'] for j in self.request('list')['Jobs']], ['quiet'])
+        eventually(lambda: out.exists() and out.read_text() == 'quiet\n')
         self.ctl('disable', 'system/quiet')
         self.ctl('enable', 'dormant')
         database = plistlib.loads((self.root / 'disabled.plist').read_bytes())

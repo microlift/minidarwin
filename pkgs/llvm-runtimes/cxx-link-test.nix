@@ -90,7 +90,7 @@ stdenvNoCC.mkDerivation {
     echo "== -lc++ resolved to the dylib, not the archive"
     $OTOOL -L probe.dylib
     for l in /usr/lib/libc++.1.dylib /usr/lib/libSystem.B.dylib; do
-      $OTOOL -L probe.dylib | tail -n +2 | grep -q "^	$l " || {
+      grep -q "^	$l " <<< "$($OTOOL -L probe.dylib | tail -n +2)" || {
         echo "probe.dylib does not link $l" >&2; exit 1; }
     done
 
@@ -104,8 +104,8 @@ stdenvNoCC.mkDerivation {
         echo "probe.dylib does not import $s -- probe no longer exercises it" >&2
         exit 1; }
     done
-    $NM -g --defined-only ${sdkStage4}/usr/lib/libc++abi.dylib |
-      awk '{ print $NF }' | grep -qx ___dynamic_cast || {
+    exported=$($NM -g --defined-only ${sdkStage4}/usr/lib/libc++abi.dylib | awk '{ print $NF }')
+    grep -qx ___dynamic_cast <<< "$exported" || {
       echo "libc++abi.dylib does not export ___dynamic_cast" >&2; exit 1; }
 
     runHook postBuild

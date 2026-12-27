@@ -25,6 +25,8 @@ mkDarwinPackage {
   passthru.allowUndefined = allowUndefined;
 
   postPatch = ''
+    # Build-time generators only; none is installed.
+    patchShebangs --build curl/scripts
     # Configure assumes all three Apple frameworks exist on macOS. They are
     # not part of the current MiniDarwin SDK.
     substituteInPlace curl/configure \

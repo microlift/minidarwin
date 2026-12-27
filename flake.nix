@@ -11,9 +11,10 @@
 
   outputs = { self, nixpkgs, nixpkgs-swift }:
     let
-      systems = [ "aarch64-darwin" "x86_64-darwin" ];
+      systems = [ "aarch64-darwin" "x86_64-darwin" "x86_64-linux" ];
 
-      # Both targets build from either host (nothing target-side is executed).
+      # Both targets build from every host (nothing target-side is executed).
+      # No aarch64-linux: nixpkgs-swift marks its Swift compiler broken there.
       targetArches = [ "aarch64" "x86_64" ];
 
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system:
@@ -21,7 +22,7 @@
 
       # nixpkgs-swift has no x86_64-darwin; there default.nix refuses the runtime.
       swiftPkgsFor = pkgs:
-        if pkgs.stdenv.hostPlatform.isx86_64 then pkgs
+        if pkgs.stdenv.hostPlatform.system == "x86_64-darwin" then pkgs
         else nixpkgs-swift.legacyPackages.${pkgs.stdenv.hostPlatform.system};
 
       scopeFor = pkgs: targetArch:

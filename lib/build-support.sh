@@ -182,8 +182,11 @@ md_verify_reexports() {
 
 # md_verify_signed <macho>
 md_verify_signed() {
-  local f="$1"
-  if ! "$OTOOL" -l "$f" | grep -q LC_CODE_SIGNATURE; then
+  local f="$1" commands
+  # Not a pipe: grep -q exits on the first match, and under pipefail that can
+  # fail a tool which is still writing.
+  commands=$("$OTOOL" -l "$f") || return 1
+  if ! grep -q LC_CODE_SIGNATURE <<< "$commands"; then
     echo "UNSIGNED: $f has no LC_CODE_SIGNATURE (arm64 macOS will refuse it)" >&2
     return 1
   fi

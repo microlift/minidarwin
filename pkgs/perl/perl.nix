@@ -1,6 +1,19 @@
 # Apple's patched Perl 5.34.1. The release contains the upstream tarball and
 # Apple's source edits; GNUmakefile's preparation target applies those edits.
-{ lib, mkDarwinPackage, sources, toolchain, gnumake, perl, ed, python3 }:
+#
+# Configure learns about a system by running programs on it, and the build runs
+# the miniperl it has just made. A target binary cannot run here, so Configure's
+# answers are recorded, in config.sh and config-<arch>.sh, and the programs the
+# build runs are perlBootstrap's.
+#
+# The answers were taken from the Config_heavy.pl of the v21 release, which a
+# macOS host configured with
+#   -Dprefix=/usr -Dprivlib=/usr/lib/perl5/5.34 -Darchlib=/usr/lib/perl5/5.34/darwin
+#   -Dlibswanted=c_s -Uusedl -Uuseshrplib -Uuseithreads (all: config_args),
+# then stripped of that host's name, user, time and kernel version: osvers is
+# the target kernel's. A change to the flags or allowUndefined below that
+# Configure would see has to be made there too.
+{ lib, mkDarwinPackage, sources, toolchain, targetArch, gnumake, perl, perlBootstrap, ed, python3 }:
 
 let
   allowUndefined =
@@ -46,34 +59,36 @@ mkDarwinPackage {
 
   configurePhase = ''
     runHook preConfigure
-    mkdir -p prepared
-    cp -R 5.34/. prepared/
-    chmod -R u+w prepared
-    substituteInPlace prepared/GNUmakefile \
-      --replace-fail 'mv $(PROJVERS) $(PROJECT) && \' \
-        'mv $(PROJVERS) $(PROJECT) && chmod -R u+w $(PROJECT) && \'
-    make -C prepared -f GNUmakefile \
-      SRCROOT="$PWD/prepared" OBJROOT="$PWD/prepared" RC_ARCHS=${toolchain.machoArch} \
-      "$PWD/prepared/perl"
-    # Apple's rootless integration needs private libsystem headers and the
-    # closed sandbox library. Retain the other Apple and security fixes.
-    patch -R -d prepared/perl -p1 < prepared/fix/perl-rootless-v2.patch
-    patch -R -d prepared/perl -p1 < prepared/fix/perl-rootless-check-fd.patch
+    source ${./prepare.sh}
+    md_prepare_perl
     cd prepared/perl
-    sh Configure -des \
-      -Dcc="$CC" -Dld="$CC" -Dar="$AR" -Dranlib="$RANLIB" -Dnm="$NM" \
-      -Dprefix=/usr -Dinstallprefix=/usr \
-      -Dbin=/usr/bin -Dscriptdir=/usr/bin \
-      -Dprivlib=/usr/lib/perl5/5.34 -Darchlib=/usr/lib/perl5/5.34/darwin \
-      -Dman1dir=/usr/share/man/man1 -Dman3dir=/usr/share/man/man3 \
-      -Dccflags='-fno-common -DPERL_DARWIN -DOPEN_SOURCE -fno-strict-aliasing -Wno-compound-token-split-by-macro' \
-      -Dldflags='${lib.concatStringsSep " " (map (s: "-Wl,-U,${s}") (lib.attrNames allowUndefined))}' \
-      -Dlibswanted=c_s \
-      -Dlocincpth=' ' -Dloclibpth=' ' \
-      -Dusrinc=${toolchain.sysroot}/usr/include \
-      -Dnoextensions='Compress/Raw/Bzip2 Compress/Raw/Zlib DB_File NDBM_File Sys/Syslog' \
-      -Uusedl -Uuseshrplib -Uuseithreads -Uusevendorprefix -Uusedtrace \
-      -Dinstallusrbinperl=define
+    # Configure's answers, with this build's tools in place of the target's.
+    python3 ${./target-config.py} ${./config.sh} ${./. + "/config-${targetArch}.sh"} > config.sh \
+      cc="$CC" cpprun="$CC -E" cppstdin="$CC -E" \
+      full_ar="$AR" ranlib="$RANLIB" \
+      usrinc=${toolchain.sysroot}/usr/include \
+      timeincl="${toolchain.sysroot}/usr/include/sys/time.h " \
+      libpth=${toolchain.sysroot}/usr/lib \
+      hostperl=${perlBootstrap}/bin/miniperl \
+      hostgenerate=${perlBootstrap}/bin/generate_uudmap
+    awk '/^#define[ \t]+PERL_/ { printf "%s=%s\n", $2, $3 }' patchlevel.h >> config.sh
+    printf "PERL_PATCHLEVEL=${"''"}\nPERL_CONFIG_SH=true\n" >> config.sh
+    # Cwd takes cwd() from a pwd in /bin or /usr/bin, which a build may not
+    # have; miniperl has getcwd(3) itself.
+    substituteInPlace write_buildcustomize.pl \
+      --replace-fail "\\\$^O = '\$osname';" \
+        "\\\$^O = '\$osname'; *Cwd::cwd = \\\\&Internals::getcwd;"
+    sh Configure -S
+    # Makefile.SH knows hostperl, but not in its darwin case: the recipe it has
+    # for other systems.
+    substituteInPlace Makefile \
+      --replace-fail '$& $(miniperl_objs) write_buildcustomize.pl' \
+        '$& write_buildcustomize.pl' \
+      --replace-fail '$(CC) $(CLDFLAGS) $(NAMESPACEFLAGS) -o $(MINIPERL_EXE) \
+    	    $(miniperl_objs) $(libs)' \
+        '$(LNS) $(HOST_PERL) $(MINIPERL_EXE)' \
+      --replace-fail '$(MINIPERL) -f write_buildcustomize.pl' \
+        "\$(MINIPERL) -f write_buildcustomize.pl osname darwin"
     # Configure's cross probes can leave these literal "undef" tokens in
     # config.h; absent byte layouts must be undefined preprocessor macros.
     sed -i \
@@ -85,6 +100,9 @@ mkDarwinPackage {
 
   buildPhase = ''
     runHook preBuild
+    # Time::HiRes otherwise runs its probes, and drops what they test when they
+    # fail to run; without that, a probe that links passes.
+    export TIME_HIRES_DONT_RUN_PROBES=1
     make -j''${NIX_BUILD_CORES:-1} perl
     runHook postBuild
   '';
@@ -97,6 +115,10 @@ mkDarwinPackage {
     # XS extensions are linked into the interpreter, not loaded from these
     # build-time archives. Keep their Perl wrappers and metadata.
     find $out/usr/lib/perl5/5.34 -name '*.a' -delete
+    # The build's own state, which records its time and directory: miniperl's
+    # @INC, the Unicode tables' dependency list, and each extension's libraries.
+    rm $out/usr/lib/perl5/5.34/buildcustomize.pl $out/usr/lib/perl5/5.34/unicore/mktables.lst
+    find $out/usr/lib/perl5/5.34 -name extralibs.ld -delete
     # Config is installed for scripts, so describe target paths rather than
     # embedding the build toolchain and SDK's Nix store paths in the rootfs.
     export MD_PERL_OUT="$out"
@@ -109,6 +131,8 @@ mkDarwinPackage {
         path = root / name
         contents = path.read_text()
         contents = contents.replace("${toolchain.sysroot}", "")
+        # The installed perl was not cross-compiled as far as a script can tell.
+        contents = re.sub(r"(?m)^(hostperl|hostgenerate)='.*'$", r"\1='''", contents)
         contents = re.sub(r"/nix/store/[a-z0-9]{32}-[^/\s'\"]+", "/usr", contents)
         if "/nix/store/" in contents:
             raise RuntimeError(f"build path remains in {path}")

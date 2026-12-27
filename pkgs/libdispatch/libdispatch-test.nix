@@ -57,15 +57,15 @@ stdenvNoCC.mkDerivation {
       _dispatch_group_create _dispatch_group_async_f _dispatch_group_wait \
       _dispatch_semaphore_create _dispatch_semaphore_signal \
       _dispatch_semaphore_wait _dispatch_io_create; do
-      $NM -u probe | grep -qx "$symbol" || {
+      grep -qx "$symbol" <<< "$($NM -u probe)" || {
         echo "probe does not import $symbol" >&2; exit 1; }
     done
 
     # copyfile must now import libdispatch's initializer, not define one.
-    $NM -u ${copyfile}/usr/lib/libcopyfile.dylib | grep -qx _dispatch_once || {
+    grep -qx _dispatch_once <<< "$($NM -u ${copyfile}/usr/lib/libcopyfile.dylib)" || {
       echo "copyfile does not import dispatch_once" >&2; exit 1; }
-    if $NM --defined-only ${copyfile}/usr/lib/libcopyfile.dylib |
-      grep -q ' _dispatch_once$'; then
+    definitions=$($NM --defined-only ${copyfile}/usr/lib/libcopyfile.dylib)
+    if grep -q ' _dispatch_once$' <<< "$definitions"; then
       echo "copyfile still defines dispatch_once" >&2
       exit 1
     fi
