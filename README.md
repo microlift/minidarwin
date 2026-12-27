@@ -154,8 +154,13 @@ After the Linux verifier tests pass, GitHub Actions runs two parallel jobs on
 separate x86_64 Linux VMs (`ubuntu-latest`), one for each target, through
 `.#cross.aarch64.*` and `.#cross.x86_64.*`. Both run the build checks, package a
 release, and rebuild the rootfs and release to check determinism.
-Nix caches are separated by host and target architecture. Tagged releases wait
-for both targets before verification and publication.
+Tagged releases wait for both targets before verification and publication.
+
+Build stages are kept in a [Cachix](https://www.cachix.org) binary cache, named by
+the repository variable `CACHIX_CACHE`. Pushes to `main` and tags add to it with
+the secret `CACHIX_AUTH_TOKEN`; pull requests only read it. Releases are built from
+this cache, so only CI should be able to write to it. Without the variable, CI
+builds everything from source.
 
 ## Releases and verification
 
