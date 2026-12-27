@@ -1,4 +1,4 @@
-# Build freestanding ELF code on either Darwin host, then convert to EFI PE.
+# Build freestanding ELF code on any build host, then convert to EFI PE.
 { lib, stdenvNoCC, sources, llvmPackages, binutils-unwrapped, python3 }:
 let
   bfd = binutils-unwrapped.override { withAllTargets = true; enableGold = false; };

@@ -30,6 +30,8 @@ mkDarwinPackage {
     cd zsh
     # The cross cache is supplied by Apple for builds which cannot run zsh.
     cp ../configure.cache-embedded config.cache
+    # Not in that cache, and otherwise looked up on the build machine.
+    echo 'zsh_cv_sys_path_dev_fd=/dev/fd' >> config.cache
     export CPPFLAGS="-DUSE_GETCWD -I${ncurses.headers}/usr/include"
     export LDFLAGS="-L${ncurses}/usr/lib ${lib.concatStringsSep " " (map (s: "-Wl,-U,${s}") (lib.attrNames allowUndefined))}"
     ./configure \

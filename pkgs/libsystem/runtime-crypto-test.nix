@@ -1,5 +1,5 @@
 # Exercise entropy syscall chunking, failure clearing, and rejection sampling.
-{ stdenv, sources, sdkHeaders }:
+{ stdenv, sources, sdkHeaders, hostCompat }:
 stdenv.mkDerivation {
   pname = "minidarwin-runtime-crypto-test";
   version = "1";
@@ -9,7 +9,7 @@ stdenv.mkDerivation {
     mkdir -p local-include compat
     cp include/compat/endian.h compat/
     ln -s ${sdkHeaders}/usr/include/corecrypto local-include/corecrypto
-    $CC -O2 -DOPENSSL_NO_ASM -DHAVE_EXPLICIT_BZERO \
+    $CC -O2 -DOPENSSL_NO_ASM -DHAVE_EXPLICIT_BZERO ${hostCompat.libresslFlags} \
       -Dgetentropy=md_test_getentropy \
       -Ilocal-include -Icompat -Icrypto/hidden -Iinclude -Icrypto -Icrypto/arch/amd64 \
       -include ${../dyld/runtime/digest-imports.h} \

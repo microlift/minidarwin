@@ -1,7 +1,7 @@
 # Host-only test harness. Never installed into the MiniDarwin rootfs.
-{ lib, stdenv, libxml2 }:
+{ lib, libxml2, hostCompat }:
 
-stdenv.mkDerivation {
+hostCompat.programs.stdenv.mkDerivation {
   pname = "minidarwin-open-bootstrap";
   version = "0.1.0";
   src = lib.fileset.toSource {
@@ -9,10 +9,10 @@ stdenv.mkDerivation {
     fileset = lib.fileset.unions [ ./. ../launchd/common.cpp ../launchd/common.hpp ];
   };
   sourceRoot = "source/open";
-  buildInputs = [ libxml2 ];
+  buildInputs = [ libxml2 ] ++ hostCompat.programs.buildInputs;
   buildPhase = ''
     runHook preBuild
-    make CPPFLAGS="-I${libxml2.dev}/include/libxml2" LDLIBS="-lxml2"
+    make CPPFLAGS="-I${libxml2.dev}/include/libxml2 ${toString hostCompat.programs.cflags}" LDLIBS="-lxml2 ${toString hostCompat.programs.libs}"
     runHook postBuild
   '';
   installPhase = ''

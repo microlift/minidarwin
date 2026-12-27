@@ -5,6 +5,7 @@
 
 runCommand "xcselect-test" { nativeBuildInputs = [ python3 openssl ]; } ''
   export XCSELECT=${xcselectBootstrap}
+  export XCSELECT_SHIM=${xcselect}/usr/libexec/xcselect/tool-shim
   export MDPKG=${installerBootstrap}/bin/mdpkg
   export XCSELECT_TEST_CURL=${curl}/bin/curl
   cd ${../../scripts}

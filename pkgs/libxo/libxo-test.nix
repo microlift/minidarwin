@@ -28,11 +28,11 @@ stdenvNoCC.mkDerivation {
       -L${libxo}/usr/lib -lxo -lSystem
     md_verify_pure probe
     md_verify_signed probe
-    $OTOOL -L probe | grep -q '/usr/lib/libxo' || {
+    grep -q '/usr/lib/libxo' <<< "$($OTOOL -L probe)" || {
       echo 'probe does not link libxo' >&2; exit 1;
     }
     for symbol in _xo_set_style _xo_emit _xo_finish; do
-      $NM -u probe | grep -qx "$symbol" || {
+      grep -qx "$symbol" <<< "$($NM -u probe)" || {
         echo "probe does not import $symbol" >&2; exit 1;
       }
     done

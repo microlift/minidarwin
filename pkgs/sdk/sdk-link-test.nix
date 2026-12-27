@@ -168,7 +168,8 @@ stdenvNoCC.mkDerivation {
     # No compile or link above may have reached for anything outside the SDK.
     echo "== nothing from the build machine"
     for b in sdk/*; do
-      $OTOOL -L $b | grep -q /nix/store && { echo "sdk-link-test: $b names the store" >&2; exit 1; }
+      libraries=$($OTOOL -L $b)
+      grep -q /nix/store <<< "$libraries" && { echo "sdk-link-test: $b names the store" >&2; exit 1; }
     done
 
     runHook postBuild

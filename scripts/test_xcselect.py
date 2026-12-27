@@ -23,6 +23,8 @@ import unittest
 import test_mdpkg
 
 BUILD = Path(os.environ["XCSELECT"])
+# A Mach-O shim, which is only inspected. The host build's is not one everywhere.
+SHIM = Path(os.environ["XCSELECT_SHIM"])
 XCODE = "Applications/Xcode.app/Contents/Developer"
 CLT = "Library/Developer/CommandLineTools"
 FAKE_XCRUN = "#!/bin/sh\necho \"xcrun $DEVELOPER_DIR|$*\"\n"
@@ -161,7 +163,7 @@ class XcselectTests(unittest.TestCase):
         result = self.run_tool("xcodebuild", env={"DEVELOPER_DIR": clt}, status=1)
         self.assertIn("requires Xcode, but active developer directory", result.stderr)
         (self.root / CLT / "usr/bin/xcrun").unlink()
-        (self.root / CLT / "usr/bin/xcrun").symlink_to(BUILD / "bin/tool-shim")
+        (self.root / CLT / "usr/bin/xcrun").symlink_to(SHIM)
         result = self.run_tool("cc", env={"DEVELOPER_DIR": clt}, status=1)
         self.assertIn("malformed developer path", result.stderr)
         empty = self.root / "Empty"
@@ -317,6 +319,7 @@ class InstallerTests(unittest.TestCase):
         self.root = self.base / "root"
         (self.root / "System/Library/CoreServices").mkdir(parents=True)
         (self.root / "tmp").mkdir()
+        (self.root / "private/var/tmp").mkdir(parents=True)
         self.set_version("26.6")
         self.cdn = self.base / "cdn"
         self.cdn.mkdir()

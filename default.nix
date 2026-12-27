@@ -78,6 +78,13 @@ lib.makeScope pkgs.newScope (self: with self; {
 
   mkDarwinPackage = callPackage ./lib/mk-darwin-package.nix { };
 
+  hostCompat = callPackage ./lib/host-compat.nix { };
+
+  # Apple's linker, for the static and -r links lld cannot do.
+  ld64 =
+    if pkgs.stdenv.hostPlatform.isDarwin then pkgs.ld64
+    else callPackage ./pkgs/ld64/ld64.nix { inherit (pkgs) ld64; };
+
   #### stage 0: host tools ####################################################
 
   mig = callPackage ./pkgs/mig.nix { };
@@ -506,9 +513,14 @@ lib.makeScope pkgs.newScope (self: with self; {
   libswiftCore = callPackage ./pkgs/swift/libswift-core.nix {
     toolchain = toolchainStage4;
     swift =
-      if swiftPkgs.stdenv.hostPlatform.isx86_64
+      if swiftPkgs.stdenv.hostPlatform.system == "x86_64-darwin"
       then swiftx86Pkg
-      else swiftPkgs.swiftPackages.swift;
+      else if swiftPkgs.stdenv.hostPlatform.isDarwin
+      then swiftPkgs.swiftPackages.swift
+      else
+        callPackage ./pkgs/swift/target-only-swift.nix {
+          inherit (swiftPkgs.swiftPackages) swift;
+        };
   };
   # The Swift libraries beside the runtime: the SDK their modules import
   # through, the C library's overlays, string processing (Regex) and
@@ -566,6 +578,7 @@ lib.makeScope pkgs.newScope (self: with self; {
   bash = callPackage ./pkgs/bash/bash.nix {
     toolchain = toolchainStage3;
   };
+  perlBootstrap = callPackage ./pkgs/perl/bootstrap.nix { };
   darwinPerl = callPackage ./pkgs/perl/perl.nix {
     toolchain = toolchainStage3;
   };
@@ -591,7 +604,7 @@ lib.makeScope pkgs.newScope (self: with self; {
     toolchain = toolchainStage3;
   };
   installerBootstrap = pkgs.callPackage ./pkgs/installer/bootstrap.nix {
-    inherit quickjsBuildRoot appleRootCA;
+    inherit quickjsBuildRoot appleRootCA hostCompat;
   };
   installerTest = callPackage ./pkgs/installer/installer-test.nix {
     inherit (pkgs) openssl;
@@ -601,7 +614,7 @@ lib.makeScope pkgs.newScope (self: with self; {
   xcselect = callPackage ./pkgs/xcselect/xcselect.nix {
     toolchain = toolchainStage3;
   };
-  xcselectBootstrap = pkgs.callPackage ./pkgs/xcselect/bootstrap.nix { };
+  xcselectBootstrap = pkgs.callPackage ./pkgs/xcselect/bootstrap.nix { inherit hostCompat; };
   # The host's curl and openssl: the scope's are MiniDarwin's own.
   xcselectTest = callPackage ./pkgs/xcselect/xcselect-test.nix {
     inherit (pkgs) curl openssl;
@@ -618,14 +631,14 @@ lib.makeScope pkgs.newScope (self: with self; {
   launchd = callPackage ./pkgs/launchd/launchd.nix {
     toolchain = toolchainStage4;
   };
-  launchdBootstrap = pkgs.callPackage ./pkgs/launchd/bootstrap.nix { };
+  launchdBootstrap = pkgs.callPackage ./pkgs/launchd/bootstrap.nix { inherit hostCompat; };
   launchdTest = callPackage ./pkgs/launchd/launchd-test.nix { };
 
   # open(1) and its default daemon; the protocol is docs/open-protocol.md.
   open = callPackage ./pkgs/open/open.nix {
     toolchain = toolchainStage4;
   };
-  openBootstrap = pkgs.callPackage ./pkgs/open/bootstrap.nix { };
+  openBootstrap = pkgs.callPackage ./pkgs/open/bootstrap.nix { inherit hostCompat; };
   openTest = callPackage ./pkgs/open/open-test.nix { };
 
   #### stage 7: the rootfs ####################################################
@@ -662,6 +675,9 @@ lib.makeScope pkgs.newScope (self: with self; {
   libdyld = callPackage ./pkgs/dyld/libdyld.nix {
     toolchain = toolchainStage2;
   };
+  rpcgen =
+    if pkgs.stdenv.hostPlatform.isDarwin then pkgs.darwin.developer_cmds
+    else callPackage ./pkgs/libsystem/rpcgen.nix { };
   runtimeInfo = callPackage ./pkgs/libsystem/runtime-info.nix {
     toolchain = toolchainStage2;
   };

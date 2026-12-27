@@ -1,6 +1,6 @@
-{ runCommand, python3, launchd, launchdBootstrap }:
+{ lib, stdenv, runCommand, python3, procps, launchd, launchdBootstrap }:
 
-runCommand "minidarwin-launchd-test" { nativeBuildInputs = [ python3 ]; } ''
+runCommand "minidarwin-launchd-test" { nativeBuildInputs = [ python3 ] ++ lib.optional (!stdenv.hostPlatform.isDarwin) procps; } ''
   ${launchdBootstrap}/libexec/launchd-unit-test
   export MD_LAUNCHD=${launchdBootstrap}/bin/launchd
   export MD_LAUNCHCTL=${launchdBootstrap}/bin/launchctl

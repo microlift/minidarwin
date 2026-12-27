@@ -5,7 +5,7 @@ Pure, reproducible Nix bootstrap of a minimal Darwin userland from Apple's relea
 ## Requirements
 
 - Nix with flakes enabled
-- `aarch64-darwin` or `x86_64-darwin` (build host must be Darwin; targets cross-compile)
+- A build host of `x86_64-linux`, `aarch64-darwin` or `x86_64-darwin` (targets cross-compile)
 - macOS 26 SDK release (`xnu-12377` / `minOS = "26.0"`)
 
 ## Usage
@@ -86,10 +86,11 @@ $CC -isysroot $MINIDARWIN_SYSROOT hello.c -lSystem -o hello
 
 ### Cross compilation
 
-Nothing target-side is ever executed during a build, so either arch builds from either host,
-with one exception: the Swift runtime's compiler (the `nixpkgs-swift` input's `swift`) only has its own
+Nothing target-side is ever executed during a build, so either arch builds from any supported host,
+with one exception on macOS: the Swift runtime's compiler (the `nixpkgs-swift` input's `swift`) only has its own
 arch's LLVM backend, so an x86_64 rootfs from an arm64 Mac runs the x86_64 compiler under
-Rosetta, and an Intel Mac cannot build the arm64 rootfs.
+Rosetta, and an Intel Mac cannot build the arm64 rootfs. On Linux the one compiler builds both;
+ARM Linux is not a supported host, because nixpkgs has no working Swift compiler for it.
 
 ```bash
 nix build .#rootfs                 # native (host arch)
@@ -150,11 +151,16 @@ layer can disable it and serve the same socket instead. See
 ### CI
 
 After the Linux verifier tests pass, GitHub Actions runs two parallel jobs on
-separate ARM64 macOS VMs (`macos-15`). One builds the native aarch64 target; the
-other cross-compiles x86_64 through `.#cross.x86_64.*`. Both run all build checks,
-package a release, and rebuild the rootfs and release to check determinism.
-Nix caches are separated by host and target architecture. Tagged releases wait
-for both targets before Linux verification and publication.
+separate x86_64 Linux VMs (`ubuntu-latest`), one for each target, through
+`.#cross.aarch64.*` and `.#cross.x86_64.*`. Both run the build checks, package a
+release, and rebuild the rootfs and release to check determinism.
+Tagged releases wait for both targets before verification and publication.
+
+Build stages are kept in a [Cachix](https://www.cachix.org) binary cache, named by
+the repository variable `CACHIX_CACHE`. Pushes to `main` and tags add to it with
+the secret `CACHIX_AUTH_TOKEN`; pull requests only read it. Releases are built from
+this cache, so only CI should be able to write to it. Without the variable, CI
+builds everything from source.
 
 ## Releases and verification
 

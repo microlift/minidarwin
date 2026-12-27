@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Remove temporary build-root references from cached commands and file lists."""
 from pathlib import Path
+import re
 import sys
 old, new = sys.argv[1:]
+# Only as a whole path: it can be as short as /build.
+build_directory = re.compile(r'(?<![\w./-])' + re.escape(str(Path(old).parent)) + r'(?![\w.-])')
 root = Path(new)
 for p in (root / 'BUILD').rglob('*'):
     if p.is_file() and (p.suffix in ('.json', '.filelist', '.libfilelist') or
@@ -10,5 +13,5 @@ for p in (root / 'BUILD').rglob('*'):
         # The toolchain wrapper also records the enclosing Nix build directory
         # in its prefix-map option, outside SRCROOT. Normalize that metadata.
         content = p.read_text().replace(old, new)
-        content = content.replace(str(Path(old).parent), '/minidarwin-build')
+        content = build_directory.sub('/minidarwin-build', content)
         p.write_text(content)

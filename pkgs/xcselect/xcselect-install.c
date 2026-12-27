@@ -632,7 +632,7 @@ int main(int argc, char **argv) {
       die("cannot create %s: %s", pkg_dir, strerror(errno));
     work_dir = xstrdup(pkg_dir);
   } else {
-    work_dir = xstrdup("/private/var/tmp/xcselect-install.XXXXXX");
+    work_dir = xstrdup(xcs_path("/private/var/tmp/xcselect-install.XXXXXX", at, sizeof(at)));
     if (!mkdtemp(work_dir))
       die("cannot create a temporary directory: %s", strerror(errno));
     work_dir_is_temporary = 1;

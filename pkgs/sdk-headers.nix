@@ -10,6 +10,7 @@
 , ed
 , bootstrapClang
 , targetArch
+, minOS
 }:
 
 let
@@ -91,10 +92,12 @@ let
     #endif
   '';
 
-  # mig's preprocessor - clang -E with our sysroot, no host SDK.
+  # mig's preprocessor - clang -E with our sysroot, no host SDK. The target is
+  # explicit because clang's default is the build machine, whatever it is;
+  # mig's -arch then picks the architecture.
   migccTemplate = writeText "migcc" ''
     #!${stdenvNoCC.shell}
-    exec ${bootstrapClang}/bin/clang -nostdinc -nostdlibinc -I@INC@ "$@"
+    exec ${bootstrapClang}/bin/clang -target ${targetArch}-apple-macos${minOS} -nostdinc -nostdlibinc -I@INC@ "$@"
   '';
 in
 
@@ -169,6 +172,8 @@ stdenvNoCC.mkDerivation {
 
     mkdir -p $PWD/sdkroot/usr/local/libexec
     install -m555 $avobj/availability $PWD/sdkroot/usr/local/libexec/availability.pl
+    # A Linux build sandbox has no /usr/bin/env.
+    patchShebangs --build $PWD/sdkroot/usr/local/libexec/availability.pl
 
     # Freestanding headers; drop stale Availability copies from EXTERNAL_HEADERS.
     copytree ${sources.xnu}/EXTERNAL_HEADERS ""

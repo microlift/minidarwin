@@ -42,6 +42,9 @@ mkDarwinPackage {
   # knows only `movswl`. Same instruction and encoding.
   postPatch = ''
     substituteInPlace Source/Intel/frexp.s --replace-fail movsxw movswl
+    # The file's own spelling, for case-sensitive file systems.
+    substituteInPlace Source/Intel/{expf_logf_powf,xmm_power}.c \
+      --replace-fail xmmLibm_Prefix.h xmmLibm_prefix.h
   '';
   buildPhase = ''
     runHook preBuild

@@ -65,6 +65,8 @@ mkDarwinPackage {
     export MD_SRCROOT=$PWD
     mkdir -p o derived
     export ARM_SDK=$MINIDARWIN_SYSROOT DERIVED_FILE_DIR=$PWD/derived
+    substituteInPlace build-scripts/generate-cache-config-header.sh \
+      --replace-fail /bin/echo echo
     sh build-scripts/generate-cache-config-header.sh
     flags=( -Os -std=c++23 -fno-exceptions -fno-rtti -fno-stack-protector
       -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_NONE
@@ -80,7 +82,8 @@ mkDarwinPackage {
       -I${libcxxHeaders}/usr/include/c++/v1 -I${llvmSource}/libcxxabi/include \
       -- ${llvmSource}/libcxx/src/string.cpp ${llvmSource}/libcxx/src/functional.cpp
     # Apple's linker implements MH_DYLINKER; LLVM lld does not yet.
-    ${ld64}/bin/ld -arch x86_64 -platform_version macos ${minOS} ${minOS} \
+    # -Z: never search the build machine's /usr/lib.
+    ${ld64}/bin/ld -Z -arch x86_64 -platform_version macos ${minOS} ${minOS} \
       -dylinker -dylinker_install_name /usr/lib/dyld -e __dyld_start \
       -dead_strip -no_inits -adhoc_codesign -fatal_warnings \
       -exported_symbol __dyld_start -exported_symbol _lldb_image_notifier \

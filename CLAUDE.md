@@ -13,13 +13,13 @@ x86_64 XNU boot image. Releases are consumed as a verified base system by other 
 
 ## Build and test
 
-Builds need a Darwin host (`aarch64-darwin` or `x86_64-darwin`) with flakes enabled. Either target architecture builds
-from either host, except that an Intel Mac cannot build the arm64 rootfs (the Swift compiler lacks the backend).
+Builds need an `x86_64-linux`, `aarch64-darwin` or `x86_64-darwin` host with flakes enabled. Either target architecture
+builds from any of them, except that an Intel Mac cannot build the arm64 rootfs (the Swift compiler lacks the backend).
 
 ```sh
 nix build .#cron                          # one package, native target
 nix build .#cross.x86_64.cron             # the same package, retargeted
-nix build .#checks.aarch64-darwin.dsclTest # one check
+nix build .#checks.x86_64-linux.dsclTest  # one check (or another host system)
 nix flake check                           # every check, native target
 nix build .#rootfs                        # the assembled tree and its whole-tree checks
 nix build .#rootfs --rebuild              # determinism check, after a normal build
@@ -28,9 +28,9 @@ python3 scripts/test_mdrootfs.py          # release verifier tests; needs no Nix
 ```
 
 * Flakes only see files git tracks: `git add` a new file before building, or use a `path:` flake reference.
-* On Linux, derivations cannot be built without a Darwin builder, and evaluating most packages fails too, because
-  evaluation itself builds Darwin derivations. `nix-instantiate --parse <file>` and the `mdrootfs` tests still work.
-  Say plainly that a change was not built; do not present a parse check as verification.
+* Off Darwin, what Apple's build tools and this project's host test builds take from Darwin's libc comes from
+  `lib/host-compat.nix` and `lib/host-compat/`. A change to `lib/host-compat/host` rebuilds every target artifact.
+* Say plainly when a change was not built, and on which host it was; do not present a parse check as verification.
 * `default.nix` and `pkgs/sdk-headers.nix` are deliberately not `nixpkgs-fmt`-clean. Do not reformat them.
 * CI builds only some of the flake's checks (see `.github/workflows/rootfs.yml`). The `installerTest`, `xcselectTest`,
   `dsclTest`, `launchdTest`, `openTest`, Swift and kernel/boot checks are not among them, so run the relevant ones
@@ -41,7 +41,8 @@ python3 scripts/test_mdrootfs.py          # release verifier tests; needs no Nix
 * **`default.nix`** - the package scope, ordered by bootstrap stage. Everything is wired together here.
 * **`flake.nix`** - exposes the scope as `packages`, `checks`, `apps`, dev shells and `legacyPackages.<system>.cross`.
 * **`lib/`** - `sources.nix` (every pinned source), `toolchain.nix`, `mk-darwin-package.nix` (base derivation for target
-  artifacts), `build-support.sh` (the `md_*` build and verification helpers) and `release.nix` (release sequence).
+  artifacts), `host-compat.nix` (Darwin libc names for host tools built elsewhere), `build-support.sh` (the `md_*`
+  build and verification helpers) and `release.nix` (release sequence).
 * **`pkgs/`** - one directory per project. `pkgs/cmds/mk-cmds.nix` builds Apple's `*_cmds`-style projects;
   `pkgs/rootfs.nix` assembles the tree and checks it. `installer` (`mdpkg`), `launchd`, `open`, `dscl` and `xcselect`
   are this project's own implementations.

@@ -4,6 +4,7 @@ applications, then under a foreground launchd that activates it on demand.
 Nothing here touches the host's applications or LaunchServices."""
 import os
 import plistlib
+import shutil
 import signal
 import socket
 import stat
@@ -19,6 +20,8 @@ OPEN = os.environ['MD_OPEN']
 OPEND = os.environ['MD_OPEND']
 PLIST = os.environ['MD_OPEN_PLIST']
 LAUNCHD = os.environ['MD_LAUNCHD']
+# Not every build sandbox has them in /bin.
+TOOLS = os.path.dirname(shutil.which('cat')) + ':/usr/bin:/bin'
 
 
 def eventually(function, timeout=8):
@@ -59,7 +62,7 @@ class Base(unittest.TestCase):
 app:TextEdit,role:editor ; {record} editor %s
 app:Viewer ; {record} viewer
 ext:txt,MD ; {record} text %s
-ext:cat ; /bin/cat ; needsterminal
+ext:cat ; {shutil.which('cat')} ; needsterminal
 ext:copy ; /bin/sh -c "cat" ; needsterminal
 ext:broken ; /definitely/missing
 type:directory ; {record} dir %s
@@ -91,7 +94,7 @@ scheme:http,https ; {record} web
         exe.chmod(0o755)
 
     def env(self, **extra):
-        env = {'PATH': '/usr/bin:/bin', 'HOME': str(self.home), 'MINIDARWIN_OPEN_SOCKET': str(self.sock), 'TMPDIR': str(self.root)}
+        env = {'PATH': TOOLS, 'HOME': str(self.home), 'MINIDARWIN_OPEN_SOCKET': str(self.sock), 'TMPDIR': str(self.root)}
         env.update(extra)
         return env
 

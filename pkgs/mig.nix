@@ -1,5 +1,5 @@
 # mig / migcom: host tool that generates Mach IPC stubs (built with nixpkgs stdenv, not shipped).
-{ lib, stdenv, sources, bison, flex }:
+{ lib, stdenv, sources, bison, flex, hostCompat }:
 
 stdenv.mkDerivation {
   pname = "mig";
@@ -8,6 +8,7 @@ stdenv.mkDerivation {
   src = sources.bootstrap_cmds;
 
   nativeBuildInputs = [ bison flex ];
+  inherit (hostCompat) buildInputs;
 
   strictDeps = true;
 
@@ -26,6 +27,7 @@ stdenv.mkDerivation {
       -Wno-int-conversion \
       -Wno-incompatible-pointer-types \
       -Wno-deprecated-non-prototype \
+      ${lib.escapeShellArgs hostCompat.cflags} \
       -I. -I${sources.xnu}/osfmk \
       -o migcom \
       y.tab.c lexxer.c \
@@ -51,13 +53,21 @@ stdenv.mkDerivation {
       --replace-fail 'xcrunPath="/usr/bin/xcrun"' \
         'echo "mig: MIGCC must be set (no xcrun in a pure build)" >&2; exit 1; xcrunPath="/nonexistent"'
 
-    patchShebangs $out/bin/mig
+    # The build machine's architecture must never select the target's: without
+    # -arch, the preprocessor rejects this name. mktemp and rmdir come
+    # from PATH.
+    substituteInPlace $out/bin/mig \
+      --replace-fail 'arch=`/usr/bin/arch`' 'arch=mig-requires-arch' \
+      --replace-fail '/usr/bin/mktemp' 'mktemp' \
+      --replace-fail '/bin/rmdir' 'rmdir'
+
+    patchShebangs --build $out/bin/mig
 
     runHook postInstall
   '';
 
   meta = {
     description = "Mach Interface Generator (build-time only)";
-    platforms = lib.platforms.darwin;
+    platforms = lib.platforms.unix;
   };
 }

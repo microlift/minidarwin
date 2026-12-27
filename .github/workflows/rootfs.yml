@@ -25,10 +25,11 @@ jobs:
       - run: python3 --version && python3 scripts/test_mdrootfs.py -v
 
   build:
-    name: rootfs (${{ matrix.targetArch }} on ARM64)
+    name: rootfs (${{ matrix.targetArch }})
     needs: mdrootfs
-    # Each target gets its own ARM VM; x86_64 is cross-compiled, not executed.
-    runs-on: macos-15
+    # Each target gets its own VM. Nothing target-side is executed, so both are
+    # cross-compiled. x86_64 only: nixpkgs has no Swift compiler for ARM Linux.
+    runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
       contents: read
@@ -40,53 +41,37 @@ jobs:
       matrix:
         include:
           - targetArch: aarch64
-            scope: .#
+            scope: .#cross.aarch64.
           - targetArch: x86_64
             scope: .#cross.x86_64.
     steps:
       - uses: actions/checkout@v7
 
-      - name: Require ARM64 build host
+      # LLVM's source and the Swift compiler leave little of the image's free
+      # disk; these preinstalled SDKs are the largest things on it.
+      - name: Free disk space
         run: |
-          test "$(uname -m)" = arm64 || {
-            echo "::error::Both target builds require an ARM64 macOS runner"
-            exit 1
-          }
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
 
       - uses: cachix/install-nix-action@v31
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-            # A result symlink only pins an output's runtime closure, and
-            # the rootfs refers to none of the stages that built it. These two
-            # keep the whole build closure -- SDK, toolchains, every stage --
-            # alive behind that root, which is what makes the trim below safe.
-            keep-outputs = true
-            keep-derivations = true
 
-      # Carry /nix/store between runs. Every stage is a pure function of
-      # flake.lock plus the tree, so an untouched stage is restored instead of
-      # recompiled; a change to one stage only rebuilds it and what is above
-      # it. Pull requests restore main's cache but do not write one, so the
-      # repo's 10 GB of Actions cache is not split across every branch.
-      # Separate host and target namespaces, including restore and purge,
-      # so the cross build cannot restore a former Intel runner's store.
-      - uses: nix-community/cache-nix-action@v7
+      # Every stage is a pure function of flake.lock plus the tree, so an
+      # untouched one is downloaded, and only when something needs it. Stages
+      # are pushed as they are built, so a failed run keeps what it finished.
+      # Releases are built from this cache: whoever can push to it can change
+      # them. So pull requests only read it, and are not given the token.
+      # Without the variable, everything is built from source.
+      - uses: cachix/cachix-action@v18
+        if: vars.CACHIX_CACHE != ''
         with:
-          primary-key: nix-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.targetArch }}-${{ hashFiles('flake.lock', '**/*.nix', 'lib/*.sh', 'scripts/*') }}
-          restore-prefixes-first-match: nix-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.targetArch }}-
-          save: ${{ github.event_name == 'push' }}
-          # A full build is ~4 GB (LLVM's monorepo source is 2 GB of
-          # it). The limit is above that on purpose: it collects what went
-          # stale when a pin moved -- unrooted, so collectable -- without
-          # touching anything the next run can still use.
-          gc-max-store-size-macos: 6G
-          purge: true
-          purge-prefixes: nix-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.targetArch }}-
-          purge-created: 0
-          purge-primary-key: never
+          name: ${{ vars.CACHIX_CACHE }}
+          authToken: ${{ github.event_name == 'push' && secrets.CACHIX_AUTH_TOKEN || '' }}
+          skipPush: ${{ github.event_name != 'push' }}
 
-      # -o, not --no-link: the symlinks are the GC roots the trim above reads.
       - name: Build checks
         run: |
           s='${{ matrix.scope }}'
@@ -109,10 +94,13 @@ jobs:
 
       # Both are cheap -- assembly and packing, not compilation -- and they
       # are the two steps that turn a reproducible build into reproducible
-      # downloads. A difference fails the build.
+      # downloads. A difference fails the build. --rebuild only compares with
+      # an output already in the store, and the cache may have supplied a
+      # release without the tree it was made from: hence the first command.
       - name: Check determinism
         run: |
           s='${{ matrix.scope }}'
+          nix build --print-build-logs --no-link "${s}rootfs" "${s}rootfsRelease" "${s}minidarwinSdk" "${s}sdkRelease"
           nix build --print-build-logs --rebuild "${s}rootfs"
           nix build --print-build-logs --rebuild "${s}rootfsRelease"
           nix build --print-build-logs --rebuild "${s}minidarwinSdk"
@@ -123,7 +111,7 @@ jobs:
           mkdir dist
           cp result-release/* result-sdk-release/* dist/
           chmod u+w dist/*
-          (cd dist && shasum -a 256 *)
+          (cd dist && sha256sum -- *)
 
       # Provenance for every push, so an Actions download can be traced to
       # its run as well as a release can. Pull requests (forks especially)
@@ -164,7 +152,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # Again, off macOS and outside Nix: what a consumer will do.
+      # Again, outside Nix: what a consumer will do.
       - name: Verify
         run: |
           set -euo pipefail

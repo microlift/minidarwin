@@ -36,11 +36,11 @@ stdenvNoCC.mkDerivation {
       -L${libxml2}/usr/lib -lxml2 -lSystem
     md_verify_pure probe
     md_verify_signed probe
-    $OTOOL -L probe | grep -q '/usr/lib/libxml2.2.dylib' || {
+    grep -q '/usr/lib/libxml2.2.dylib' <<< "$($OTOOL -L probe)" || {
       echo 'probe does not link libxml2.2.dylib' >&2; exit 1;
     }
     for symbol in _xmlReadMemory _xmlXPathEvalExpression _xmlFreeDoc; do
-      $NM -u probe | grep -qx "$symbol" || {
+      grep -qx "$symbol" <<< "$($NM -u probe)" || {
         echo "probe does not import $symbol" >&2; exit 1;
       }
     done
