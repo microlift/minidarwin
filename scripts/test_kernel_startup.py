@@ -10,6 +10,14 @@ import subprocess
 import tempfile
 import time
 
+LAUNCHD_DIAGNOSTIC = 'minidarwin launchd:'
+# Apple's plists for jobs that minidarwin's launchd does not support, and so
+# rejects. A complaint about anything else is a failure.
+UNSUPPORTED_JOBS = {
+    f'{LAUNCHD_DIAGNOSTIC} /System/Library/LaunchDaemons/{plist}: unsupported job key: {key}'
+    for plist, key in (('com.apple.newsyslog.plist', 'LowPriorityIO'),
+                       ('com.vix.cron.plist', 'EnableTransactions'))}
+
 
 def boot(args, work, entropy, root_mount=False, userland=False):
     work.mkdir()
@@ -61,7 +69,9 @@ def boot(args, work, entropy, root_mount=False, userland=False):
                         assert any(line.startswith('Darwin ') and line.endswith(' x86_64')
                                    for line in head.splitlines())
                         # launchd's own diagnostics, now on the console.
-                        assert 'minidarwin launchd:' not in head
+                        unexpected = [line for line in head.splitlines()
+                                      if LAUNCHD_DIAGNOSTIC in line and line not in UNSUPPORTED_JOBS]
+                        assert not unexpected, unexpected
                     elif root_mount:
                         assert 'BSD root: disk0s2' in text
                         assert 'MiniDarwin: root filesystem mounted' in text

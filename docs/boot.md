@@ -194,9 +194,10 @@ modes and RSA remain unimplemented in this provider.
 filesystem and executes `/sbin/launchd` through `/usr/lib/dyld`. libSystem
 initializes, and the boot job's `/bin/sh` runs `/usr/bin/uname -a` to the
 console, followed by the completion marker. The check fails on a panic, a
-missing symbol, or any diagnostic from launchd. As PID 1, launchd has its stdio
-on `/dev/console`, and jobs may name `/dev/console` for their output. It takes
-about two minutes under TCG.
+missing symbol, or any diagnostic from launchd other than its rejection of the
+newsyslog and cron jobs, whose plists use keys it does not support. As PID 1,
+launchd has its stdio on `/dev/console`, and jobs may name `/dev/console` for
+their output. It takes about two minutes under TCG.
 
 ## Provenance
 
