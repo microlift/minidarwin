@@ -170,6 +170,8 @@ in
     "sha256-XoLEVrvu9pfHPalkBQDH0IfzcX8FLkcEBmW03cq2jQY=";
   top = apple "top" "top-144"
     "sha256-F+P7yRQw4qa73JmQrMVgy3lVQRDBrFDy9kkOUJ135ys=";
+  lsof = apple "lsof" "lsof-76"
+    "sha256-48pNd2B48iVpYTnV3e3dYDvUkZe2Ku966yLai0Tkfm4=";
   # Headers only for top's framework APIs; no host SDK or framework binaries.
   # CF is the last released CoreFoundation source, outside the macOS 26 train.
   CF = apple "CF" "CF-1153.18"

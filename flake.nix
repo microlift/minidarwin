@@ -67,6 +67,7 @@
             ncurses
             ncursesPanel
             top
+            lsof
             terminfo
             certPem
             files

@@ -346,6 +346,9 @@ lib.makeScope pkgs.newScope (self: with self; {
     toolchain = toolchainStage3;
   };
   topTest = callPackage ./pkgs/top/top-test.nix { };
+  lsof = callPackage ./pkgs/lsof/lsof.nix {
+    toolchain = toolchainStage3;
+  };
   libedit = callPackage ./pkgs/libedit/libedit.nix {
     toolchain = toolchainStage3;
   };

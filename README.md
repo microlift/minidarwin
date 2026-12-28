@@ -39,6 +39,7 @@ nix build .#libresolv             # libresolv.9.dylib (BIND resolver, dns_*); wh
 nix build .#libsystemConfiguration # libsystem_configuration.dylib, configd's DNS/network-state client over XPC (stage 6)
 nix build .#advCmds .#basicCmds    # ps, stty, tty, locale, ...; mesg, write (stage 6)
 nix build .#top                   # Apple process monitor and man page (stage 6)
+nix build .#lsof                  # /usr/sbin/lsof and lsof(8) (stage 6)
 nix build .#systemCmds            # arch, machine, sync, sysctl, getconf, ... (stage 6)
 nix build .#patchCmds .#miscCmds .#awk  # diff, cmp, patch; cal, tsort, units; awk (stage 6)
 nix build .#cron .#crontabs          # cron, crontab; newsyslog, periodic and their /etc files (stage 6)

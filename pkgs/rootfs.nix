@@ -1,7 +1,7 @@
 # Stage 7: assembled rootfs (closed set of Mach-Os + whole-tree checks).
 # Contains libSystem (+ members), libc++.1.dylib, libc++abi.dylib and stage 6:
 # the shell_cmds, file_cmds, text_cmds, adv_cmds, basic_cmds, system_cmds,
-# patch_cmds and misc_cmds tools, cron, newsyslog, awk, file, curl, rsync, top, nano/pico, bash, Perl,
+# patch_cmds and misc_cmds tools, cron, newsyslog, awk, file, curl, rsync, top, lsof, nano/pico, bash, Perl,
 # zsh, bzip2, zip/unzip and ncurses' own; the libraries they link (libedit, libncurses,
 # libutil, libsbuf, libmd, libresolv, libsystem_configuration, libz, libbz2, liblzma, ICU, libxml2, libxo, libffi); QuickJS; the
 # Swift runtime (/usr/lib/swift/libswiftCore.dylib) with the Darwin overlay,
@@ -22,6 +22,7 @@
 , ncurses
 , ncursesPanel
 , top
+, lsof
 , terminfo
 , certPem
 , files
@@ -87,7 +88,7 @@
 
 let
   swiftLibraries = [ libswiftDarwin libswiftBuiltinFloat libswiftRegexParser libswiftStringProcessing libswiftFoundation ];
-  cmds = [ shellCmds fileCmds textCmds advCmds basicCmds systemCmds networkCmds patchCmds miscCmds cron crontabs awk file curl rsync top nano bash darwinPerl zsh ncursesTools su sudo installer xcselect dscl quickjs sqlite launchd open ];
+  cmds = [ shellCmds fileCmds textCmds advCmds basicCmds systemCmds networkCmds patchCmds miscCmds cron crontabs awk file curl rsync top lsof nano bash darwinPerl zsh ncursesTools su sudo installer xcselect dscl quickjs sqlite launchd open ];
   members = [ libSystem libsystemTree2 libcxxDylib libcxxabiDylib copyfile removefile ncurses ncursesPanel terminfo certPem files libedit libutil libsbuf libmd libresolv libsystemConfiguration libffi libswiftCore zlib bzip2 liblzma libarchive zip icu libxml2 libxo libressl openssl098 libglu ] ++ swiftLibraries ++ cmds
     ++ lib.optional (libstdcxx != null) libstdcxx
     ++ lib.optional (runtimeDyld != null) runtimeDyld;
@@ -147,6 +148,9 @@ mkDarwinPackage {
       echo "rootfs: missing libdispatch" >&2; exit 1; }
     for f in /usr/bin/top /usr/share/man/man1/top.1 /usr/lib/libpanel.5.4.dylib; do
       [ -e "$out$f" ] || { echo "rootfs: missing top file $f" >&2; exit 1; }
+    done
+    for f in /usr/sbin/lsof /usr/share/man/man8/lsof.8; do
+      [ -e "$out$f" ] || { echo "rootfs: missing lsof file $f" >&2; exit 1; }
     done
     for f in /usr/lib/libcrypto.dylib /usr/lib/libssl.dylib /usr/bin/openssl; do
       [ -e "$out$f" ] || { echo "rootfs: missing primary TLS file $f" >&2; exit 1; }
