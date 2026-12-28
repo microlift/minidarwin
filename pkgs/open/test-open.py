@@ -366,14 +366,16 @@ class DaemonTests(Base):
 
     def test_the_session_environment_is_under_the_callers(self):
         out = self.root / 'session'
-        script = self.root / 'session.sh'
+        # A bundle: a bare executable is a terminal handler, which raw() would
+        # hang up by disconnecting once it has the reply.
+        self.make_bundle('Session', 'org.example.Session')
+        script = self.apps / 'Session.app/Contents/MacOS/session'
         script.write_text(f'#!/bin/sh\nprintf "%s|%s" "$HOME" "$USER" > "{out}.tmp"\nmv "{out}.tmp" "{out}"\n')
-        script.chmod(0o755)
         user = pwd.getpwuid(os.getuid())
         for environment, expected in [({}, f'{user.pw_dir}|{user.pw_name}'),
                                       ({'HOME': '/elsewhere'}, f'/elsewhere|{user.pw_name}')]:
             out.unlink(missing_ok=True)
-            reply = self.raw({'Version': 1, 'Items': [], 'Application': {'Path': str(script)},
+            reply = self.raw({'Version': 1, 'Items': [], 'Application': {'Name': 'Session'},
                               'Environment': environment})
             self.assertTrue(reply['OK'], reply)
             eventually(out.exists)
