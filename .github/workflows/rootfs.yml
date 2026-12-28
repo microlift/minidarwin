@@ -47,13 +47,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # LLVM's source and the Swift compiler leave little of the image's free
-      # disk; these preinstalled SDKs are the largest things on it.
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
-          df -h /
-
       - uses: cachix/install-nix-action@v31
         with:
           extra_nix_config: |
