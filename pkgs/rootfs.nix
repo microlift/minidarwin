@@ -2,8 +2,8 @@
 # Contains libSystem (+ members), libc++.1.dylib, libc++abi.dylib and stage 6:
 # the shell_cmds, file_cmds, text_cmds, adv_cmds, basic_cmds, system_cmds,
 # patch_cmds and misc_cmds tools, cron, newsyslog, awk, file, curl, rsync, top, lsof, nano/pico, bash, Perl,
-# zsh, bzip2, zip/unzip and ncurses' own; the libraries they link (libedit, libncurses,
-# libutil, libsbuf, libmd, libresolv, libsystem_configuration, libz, libbz2, liblzma, ICU, libxml2, libxo, libffi); QuickJS; the
+# man (with mandoc, less and makewhatis, which it runs), iconv, zsh, bzip2, zip/unzip and ncurses' own; the libraries they link (libedit, libncurses,
+# libutil, libsbuf, libmd, libresolv, libsystem_configuration, libz, libbz2, liblzma, ICU, libxml2, libxo, libffi); libcurl; libiconv, its modules and tables; QuickJS; the
 # Swift runtime (/usr/lib/swift/libswiftCore.dylib) with the Darwin overlay,
 # _StringProcessing and Foundation's Swift half beside it; Mesa's GLU; LibreSSL as primary TLS
 # and a complete OpenSSL 0.9.8 install under /compat/OS X/10.7 (on x86_64,
@@ -46,6 +46,11 @@
 , awk
 , file
 , curl
+, libiconv
+, man
+, mandoc
+, less
+, docCmds
 , zlib
 , bzip2
 , liblzma
@@ -88,7 +93,7 @@
 
 let
   swiftLibraries = [ libswiftDarwin libswiftBuiltinFloat libswiftRegexParser libswiftStringProcessing libswiftFoundation ];
-  cmds = [ shellCmds fileCmds textCmds advCmds basicCmds systemCmds networkCmds patchCmds miscCmds cron crontabs awk file curl rsync top lsof nano bash darwinPerl zsh ncursesTools su sudo installer xcselect dscl quickjs sqlite launchd open ];
+  cmds = [ shellCmds fileCmds textCmds advCmds basicCmds systemCmds networkCmds patchCmds miscCmds cron crontabs awk file curl libiconv man mandoc less docCmds rsync top lsof nano bash darwinPerl zsh ncursesTools su sudo installer xcselect dscl quickjs sqlite launchd open ];
   members = [ libSystem libsystemTree2 libcxxDylib libcxxabiDylib copyfile removefile ncurses ncursesPanel terminfo certPem files libedit libutil libsbuf libmd libresolv libsystemConfiguration libffi libswiftCore zlib bzip2 liblzma libarchive zip icu libxml2 libxo libressl openssl098 libglu ] ++ swiftLibraries ++ cmds
     ++ lib.optional (libstdcxx != null) libstdcxx
     ++ lib.optional (runtimeDyld != null) runtimeDyld;
@@ -154,6 +159,23 @@ mkDarwinPackage {
     done
     for f in /usr/lib/libcrypto.dylib /usr/lib/libssl.dylib /usr/bin/openssl; do
       [ -e "$out$f" ] || { echo "rootfs: missing primary TLS file $f" >&2; exit 1; }
+    done
+    for f in /usr/lib/libcurl.4.dylib /usr/lib/libcurl.dylib /usr/lib/libcurl.a \
+      /usr/include/curl/curl.h /usr/lib/pkgconfig/libcurl.pc; do
+      [ -e "$out$f" ] || { echo "rootfs: missing libcurl file $f" >&2; exit 1; }
+    done
+    for f in /usr/lib/libiconv.2.dylib /usr/lib/libiconv.dylib /usr/lib/libcharset.1.dylib \
+      /usr/include/iconv.h /usr/bin/iconv /usr/lib/i18n/libUTF8.dylib \
+      /usr/share/i18n/esdb/esdb.dir.db /usr/share/i18n/csmapper/mapper.dir.db; do
+      [ -e "$out$f" ] || { echo "rootfs: missing libiconv file $f" >&2; exit 1; }
+    done
+    # man, its other names, and every tool the script runs by absolute path.
+    for f in /usr/bin/man /usr/bin/manpath /usr/bin/apropos /usr/bin/whatis \
+      /private/etc/man.conf /usr/share/man/man1/man.1 \
+      /bin/cat /bin/stty /usr/bin/bzcat /usr/bin/find /usr/bin/grep /usr/bin/less \
+      /usr/bin/locale /usr/bin/mandoc /usr/bin/more /usr/bin/sed /usr/bin/xcode-select \
+      /usr/bin/zcat /usr/libexec/makewhatis /usr/libexec/makewhatis.local; do
+      [ -e "$out$f" ] || { echo "rootfs: missing man file $f" >&2; exit 1; }
     done
     for f in /usr/lib/libz.1.dylib /usr/lib/libz.dylib /usr/include/zlib.h; do
       [ -e "$out$f" ] || { echo "rootfs: missing zlib file $f" >&2; exit 1; }

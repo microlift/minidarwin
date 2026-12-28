@@ -80,6 +80,9 @@ let
     #include <stdio.h>
     #include <zlib.h>
     #include <bzlib.h>
+    #include <curl/curl.h>
+    #include <iconv.h>
+    #include <localcharset.h>
     #include <sqlite3.h>
     #include <histedit.h>
     #include <curses.h>
@@ -92,6 +95,9 @@ let
       EditLine *el = el_init("probe", stdin, stdout, stderr);
       el_end(el);
       xmlCheckVersion(LIBXML_VERSION);
+      iconv_t cd = iconv_open("UTF-8", locale_charset());
+      iconv_close(cd);
+      printf("%s\n", curl_version());
       printf("%s %s %s %s %d\n", zlibVersion(), BZ2_bzlibVersion(),
              sqlite3_libversion(), curses_version(), icu[0]);
       return 0;
@@ -145,7 +151,7 @@ stdenvNoCC.mkDerivation {
     # As the tree's own C++ tools link: lld otherwise adds a load command for
     # libc++abi.dylib, which libc++ already reexports (ld64 does not).
     link cxx  cxx cxx.o -Wl,-no_implicit_dylibs
-    link libs c   libs.o -lz -lbz2 -lsqlite3 -ledit -lcurses -lxml2 -licuuc
+    link libs c   libs.o -lz -lbz2 -lsqlite3 -ledit -lcurses -lxml2 -licuuc -lcurl -liconv
 
     # What each loads, judged on its own: libSystem, plus exactly what was asked.
     loads() { $OTOOL -L "$1" | tail -n +2 | sed -E 's/^[[:space:]]*//; s/ \(.*//' | sort | tr '\n' ' '; }
@@ -163,7 +169,8 @@ stdenvNoCC.mkDerivation {
     want sdk/cxx  /usr/lib/libSystem.B.dylib /usr/lib/libc++.1.dylib
     want sdk/libs /usr/lib/libSystem.B.dylib /usr/lib/libz.1.dylib /usr/lib/libbz2.1.0.dylib \
       /usr/lib/libsqlite3.dylib /usr/lib/libedit.3.dylib /usr/lib/libncurses.5.4.dylib \
-      /usr/lib/libxml2.2.dylib /usr/lib/libicuuc.76.dylib
+      /usr/lib/libxml2.2.dylib /usr/lib/libicuuc.76.dylib \
+      /usr/lib/libcurl.4.dylib /usr/lib/libiconv.2.dylib /usr/lib/libcharset.1.dylib
 
     # No compile or link above may have reached for anything outside the SDK.
     echo "== nothing from the build machine"

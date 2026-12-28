@@ -462,6 +462,25 @@ lib.makeScope pkgs.newScope (self: with self; {
     toolchain = toolchainStage3;
   };
 
+  # libiconv.2.dylib, libcharset, the /usr/lib/i18n modules and iconv(1).
+  libiconv = callPackage ./pkgs/libiconv/libiconv.nix {
+    toolchain = toolchainStage3;
+  };
+
+  # man(1), and what it runs: the formatter, the pagers and makewhatis.
+  man = callPackage ./pkgs/man/man.nix {
+    toolchain = toolchainStage3;
+  };
+  mandoc = callPackage ./pkgs/mandoc/mandoc.nix {
+    toolchain = toolchainStage3;
+  };
+  less = callPackage ./pkgs/less/less.nix {
+    toolchain = toolchainStage3;
+  };
+  docCmds = callPackage ./pkgs/doc-cmds/doc-cmds.nix {
+    toolchain = toolchainStage3;
+  };
+
   zlib = callPackage ./pkgs/zlib/zlib.nix {
     toolchain = toolchainStage3;
   };
@@ -693,17 +712,21 @@ lib.makeScope pkgs.newScope (self: with self; {
   runtimeAsl = callPackage ./pkgs/libsystem/runtime-asl.nix {
     toolchain = toolchainStage2;
   };
+  runtimeDarwin = callPackage ./pkgs/libsystem/runtime-darwin.nix {
+    toolchain = toolchainStage2;
+  };
   runtimeCryptoTest = callPackage ./pkgs/libsystem/runtime-crypto-test.nix { };
   runtimeCrypto = callPackage ./pkgs/libsystem/runtime-crypto.nix {
     toolchain = toolchainStage2;
   };
   # absent-members.nix entries the runtime tree supplies. runtimeCrypto,
-  # runtimeNotify and runtimeAsl are narrow providers, not the closed-source
-  # libraries; runtimeAsl is only the BSD syslog half of system_asl.
-  runtimeMembers = [ "dyld" "corecrypto" "system_info" "system_m" "system_notify" "system_asl" ];
+  # runtimeNotify, runtimeAsl and runtimeDarwin are narrow providers, not the
+  # libraries themselves; runtimeAsl is only the BSD syslog half of system_asl,
+  # and runtimeDarwin one function of system_darwin.
+  runtimeMembers = [ "dyld" "corecrypto" "system_info" "system_m" "system_notify" "system_asl" "system_darwin" ];
   libsystemRuntimeTree = callPackage ./pkgs/libsystem/libsystem-tree.nix {
     name = "minidarwin-libsystem-runtime";
-    members = [ libsystemTree2 libdyld runtimeCrypto runtimeInfo libsystemM runtimeNotify runtimeAsl ];
+    members = [ libsystemTree2 libdyld runtimeCrypto runtimeInfo libsystemM runtimeNotify runtimeAsl runtimeDarwin ];
   };
   libSystemRuntime = libSystem.override {
     members = libsystemRuntimeTree;
@@ -716,8 +739,11 @@ lib.makeScope pkgs.newScope (self: with self; {
     runtimeDyld = dyld;
     # Every hole labelled with these is now defined by the runtime tree...
     resolvedAbsences = [ "dyld" "corecrypto" "system_info" "system_m" "system_notify" ];
-    # ...and of system_asl, only the syslog functions are.
-    resolvedSymbols = [ "_syslog$DARWIN_EXTSN" "_vsyslog" "_openlog" "_closelog" ];
+    # ...and of system_asl and system_darwin, only these functions are.
+    resolvedSymbols = [
+      "_syslog$DARWIN_EXTSN" "_vsyslog" "_openlog" "_closelog"
+      "_os_variant_has_internal_content"
+    ];
   };
   dyldObjects = callPackage ./pkgs/dyld/dyld-objects.nix {
     toolchain = toolchainStage2;

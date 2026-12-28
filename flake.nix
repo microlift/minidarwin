@@ -91,6 +91,11 @@
             awk
             file
             curl
+            libiconv
+            man
+            mandoc
+            less
+            docCmds
             zlib
             bzip2
             libarchive

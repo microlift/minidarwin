@@ -166,10 +166,13 @@ therefore adds, beyond the stage 4 members:
   revalidate on each use.
 - `libsystem_asl` (`runtimeAsl`): only BSD syslog, from Libc's
   `gen/oldsyslog.c`. ASL and utmpx stay absent and declared.
+- `libsystem_darwin` (`runtimeDarwin`): only `os_variant_has_internal_content`,
+  which libcharset imports, so everything that loads libiconv needs it.
+  libdarwin's own `variant.c` needs xpc.
 
 `bootRootfs` lists the providers it resolves (`resolvedAbsences`, or
-`resolvedSymbols` for system_asl's syslog half). Its whole-tree check fails if
-any of them is not actually defined.
+`resolvedSymbols` for what system_asl and system_darwin supply). Its
+whole-tree check fails if any of them is not actually defined.
 LLVM's Apple ABI allocation shims supply the typed weak definitions expected
 by this dyld release.
 

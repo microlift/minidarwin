@@ -21,7 +21,7 @@
     else "Libm-2026 Intel: in the runtime tree only (libsystem-m.nix)";
   system_info = "Libinfo, without opendirectory/xpc: in the runtime tree only (runtime-info.nix)";
   system_notify = "libnotify needs xpc and bootstrap; runtime tree has a no-notifyd provider";
-  system_darwin = "libdarwin needs xpc and bootstrap";
+  system_darwin = "libdarwin needs xpc and bootstrap; runtime tree has os_variant_has_internal_content only";
   copyfile = "packaged standalone; not linked into the libSystem member tree";
   removefile = "packaged standalone; not linked into the libSystem member tree";
   # Later stages.

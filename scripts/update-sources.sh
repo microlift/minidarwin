@@ -229,6 +229,16 @@ if [ "$changed" = 1 ]; then
     cmp diff diff3 diffstat patch sdiff
   gen_cmds awk pkgs/awk/awk-sources.nix \
     awk
+  gen_cmds less pkgs/less/less-sources.nix \
+    less lessecho lesskey
+  gen_cmds doc_cmds pkgs/doc-cmds/doc-cmds-sources.nix \
+    makewhatis
+  # The libraries, their dlopen'd modules (iconv_modules) and iconv(1).
+  gen_cmds libiconv pkgs/libiconv/libiconv-sources.nix \
+    libiconv charset iconv \
+    BIG5 DECHanyu DECKanji EUC EUCTW GBK2K HZ ISO2022 JOHAB MSKanji UES UTF1632 \
+    UTF7 UTF8 UTF8MAC VIQR ZW iconv_none iconv_std mapper_646 mapper_none \
+    mapper_parallel mapper_serial mapper_std mapper_zone
   gen_cmds ncurses pkgs/ncurses/ncurses-tools-sources.nix \
     clear infocmp tic toe tput tset
   gen_cmds system_cmds pkgs/system-cmds/system-cmds-sources.nix \

@@ -215,6 +215,21 @@ in
     rev = "3d5e064e9dd67c70f7962836505a7fa067bf0a4e";
     hash = "sha256-+EH0TJZHC009ImtLd2NyUyuNlHxNZZz6hN16LXB+cX8=";
   };
+  libiconv = apple "libiconv" "libiconv-115.120.2"
+    "sha256-NWzv0LTYaxUe27+C+alp8GC0/+yLE18PPZspAOEFIqE=";
+  man = apple "man" "man-62"
+    "sha256-h+bEnk09gRvojRamFzlFY2VAd+vVIAagEXPIPazQ30w=";
+  # What man(1) runs: its pagers, and makewhatis for apropos and whatis.
+  less = apple "less" "less-50"
+    "sha256-XMv1AFoFppxk6ZEs3ACgNo5NI32OWKDA7sZxIbLVZYM=";
+  doc_cmds = apple "doc_cmds" "doc_cmds-69"
+    "sha256-nnwKXKKjgJXcLCArD38Dme2L1WyR1U0rwn7zI+NCftw=";
+  # man(1)'s formatter. Apple does not publish its mandoc source; this is
+  # upstream's latest release.
+  mandoc = fetchurl {
+    url = "https://mandoc.bsd.lv/snapshots/mandoc-1.14.6.tar.gz";
+    hash = "sha256-i/DVcPAecKbhJIhAiIcMvtdTfzYyjVEpCesQzVMXnZw=";
+  };
   # Upstream libarchive's release tarball (ships a generated configure); its
   # bsdtar is /usr/bin/tar. Apple's own libarchive is a fork we do not pin.
   libarchive = fetchurl {
