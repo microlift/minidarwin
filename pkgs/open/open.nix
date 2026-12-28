@@ -1,8 +1,11 @@
 { lib, mkDarwinPackage, toolchain, libxml2 }:
 
 let
-  # open sends its environment; libdyld defines `environ` (as for env, find).
-  allowUndefined = { "_environ" = "dyld"; };
+  allowUndefined = {
+    # open sends its environment; libdyld defines `environ` (as for env, find).
+    "_environ" = "dyld";
+    "_getpwuid" = "system_info"; # opend's session environment
+  };
 in
 mkDarwinPackage {
   pname = "minidarwin-open";
