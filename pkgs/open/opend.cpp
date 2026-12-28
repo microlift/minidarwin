@@ -18,6 +18,7 @@
 #include <iostream>
 #include <memory>
 #include <poll.h>
+#include <pwd.h>
 #include <set>
 #include <sstream>
 #include <sys/event.h>
@@ -361,6 +362,23 @@ std::string searchPath(const std::string& program, const std::map<std::string, s
   throw Failure("Unable to launch " + program + ": No such file or directory");
 }
 
+// What a login session gives every application, whoever asked for it: macOS
+// adds the caller's variables to these, so a caller with none, such as a
+// program restarting itself with an empty environment, still launches one that
+// knows its user's home.
+std::map<std::string, std::string> sessionEnvironment(uid_t uid) {
+  std::map<std::string, std::string> environment = {{"PATH", "/usr/bin:/bin:/usr/sbin:/sbin"}};
+  if (const passwd* user = getpwuid(uid)) {
+    environment["HOME"] = user->pw_dir;
+    environment["USER"] = environment["LOGNAME"] = user->pw_name;
+    environment["SHELL"] = user->pw_shell;
+  }
+  char directory[PATH_MAX];
+  auto length = confstr(_CS_DARWIN_USER_TEMP_DIR, directory, sizeof directory);
+  if (length && length <= sizeof directory) environment["TMPDIR"] = directory;
+  return environment;
+}
+
 struct Process { pid_t pid; std::string program; bool terminal; };
 
 // The handler outlives this worker and opend itself, as an application
@@ -502,7 +520,7 @@ void serve(int connection, const Settings& settings, std::vector<Fd> descriptors
       streams.emplace(names[i], std::move(descriptors[i]));
     }
 
-    std::map<std::string, std::string> environment;
+    auto environment = sessionEnvironment(getuid());
     if (auto it = request.find("Environment"); it != request.end())
       for (const auto& [name, value] : it->second.as<Value::Dict>()) environment[name] = value.as<std::string>();
     if (auto it = request.find("EnvironmentOverrides"); it != request.end())

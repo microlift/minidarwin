@@ -4,6 +4,7 @@ applications, then under a foreground launchd that activates it on demand.
 Nothing here touches the host's applications or LaunchServices."""
 import os
 import plistlib
+import pwd
 import shutil
 import signal
 import socket
@@ -362,6 +363,21 @@ class DaemonTests(Base):
         self.assertTrue(reply['OK'], reply)
         self.assertEqual(len(reply['Launched']), 1)
         self.assertFalse(reply['Waiting'])
+
+    def test_the_session_environment_is_under_the_callers(self):
+        out = self.root / 'session'
+        script = self.root / 'session.sh'
+        script.write_text(f'#!/bin/sh\nprintf "%s|%s" "$HOME" "$USER" > "{out}.tmp"\nmv "{out}.tmp" "{out}"\n')
+        script.chmod(0o755)
+        user = pwd.getpwuid(os.getuid())
+        for environment, expected in [({}, f'{user.pw_dir}|{user.pw_name}'),
+                                      ({'HOME': '/elsewhere'}, f'/elsewhere|{user.pw_name}')]:
+            out.unlink(missing_ok=True)
+            reply = self.raw({'Version': 1, 'Items': [], 'Application': {'Path': str(script)},
+                              'Environment': environment})
+            self.assertTrue(reply['OK'], reply)
+            eventually(out.exists)
+            self.assertEqual(out.read_text(), expected)
 
 
 class LaunchdActivationTests(Base):

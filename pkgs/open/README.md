@@ -69,8 +69,8 @@ holder process that waits for the handler and exits the same way; it is the
 `PID` reported, and its process group contains the handler. The handler itself
 is never a session leader, so it can never acquire the caller's terminal as
 its controlling terminal (whose revocation, when it exited, would hang up the
-caller's shell). Their environment is the caller's plus
-`--env`; their working directory is the caller's (or `/`); their streams are
+caller's shell). Their environment is the login session's (`HOME`, `USER`,
+`LOGNAME`, `SHELL`, `PATH`, `TMPDIR`), then the caller's, then `--env`; their working directory is the caller's (or `/`); their streams are
 `-i`/`-o`/`--stderr` when given, the caller's terminal for `needsterminal`,
 and `/dev/null` otherwise.
 
